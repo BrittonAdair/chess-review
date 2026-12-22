@@ -1,0 +1,40 @@
+{
+  "name": "chess-review",
+  "version": "1.0.0",
+  "description": "Personal Chess.com and Lichess game review app",
+  "scripts": {
+    "dev": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite",
+    "build": "tsc --noEmit && VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite build",
+    "preview": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "predev": "node scripts/copy-engine.mjs",
+    "prebuild": "node scripts/copy-engine.mjs",
+    "app:install": "bash scripts/app/install.sh",
+    "app:update": "npm run build && launchctl kickstart -k gui/$(id -u)/com.brittonadair.chess-review",
+    "app:uninstall": "bash scripts/app/uninstall.sh",
+    "course:build": "tsx scripts/openings/build-course.ts"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "idb-keyval": "^6.3.0",
+    "react": "^19.3.0",
+    "react-chessboard": "^5.12.1",
+    "react-dom": "^19.3.0",
+    "stockfish": "^19.0.0",
+    "ts-fsrs": "^5.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.3",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.1",
+    "vitest": "^5.0.2"
+  },
+  "private": true,
+  "type": "module"
+}

@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+dist-ssr/
+*.local
+
+# environment / secrets
+.env
+.env.*
+
+# logs & editor
+*.log
+.DS_Store
+.vscode/
+.idea/
+coverage/
+
+# engine binaries (copied from node_modules by scripts/copy-engine.mjs)
+public/engine/
+
+# openings trainer build cache (explorer responses, engine evals)
+openings/cache/
+public/courses/*.trial-*.json

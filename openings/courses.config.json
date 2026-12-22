@@ -1,0 +1,55 @@
+{
+  "defaults": {
+    "myRating": [
+      1000,
+      1200
+    ],
+    "strongBand": [
+      1800,
+      2000,
+      2200
+    ],
+    "speeds": [
+      "blitz",
+      "rapid"
+    ],
+    "minOpponentShare": 0.05,
+    "opponentCoverage": 0.85,
+    "minGames": 200,
+    "maxPlies": 14,
+    "minReach": 0.005,
+    "minCandidateShare": 0.1,
+    "depth": 20,
+    "tieMargin": 0.2,
+    "maxLoss": 0.5,
+    "mistakeMinShare": 0.03,
+    "mistakeSwing": 1.0,
+    "mistakePriorityScore": 0.45,
+    "refutationPlies": [
+      3,
+      6
+    ]
+  },
+  "courses": [
+    {
+      "id": "kid",
+      "name": "King's Indian Defense",
+      "side": "black",
+      "startMoves": [
+        "d4"
+      ],
+      "setupMoves": [
+        "Nf6",
+        "g6",
+        "Bg7",
+        "d6",
+        "O-O"
+      ],
+      "keySquares": [
+        "e5",
+        "f5",
+        "d4"
+      ]
+    }
+  ]
+}
