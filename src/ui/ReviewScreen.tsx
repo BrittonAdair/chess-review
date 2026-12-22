@@ -57,6 +57,7 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
   const [explore, setExplore] = useState<ExploreState | null>(null);
   const [orientation, setOrientation] = useState<Color>(meta.myColor);
   const { playback, play, stop } = useLinePlayback();
+  const boardCol = useRef<HTMLElement>(null);
 
   // Explore mode and playback run on the live engine; background analysis pauses meanwhile.
   const playbackMove = playback && playback.step > 0 ? playback.line.moves[playback.step - 1] : undefined;
@@ -312,12 +313,20 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
           {review && analysis.status === 'done' && plies.length > 0 && (
             <div className="coach-summary">
               <h3>Your costly moves</h3>
-              <CoachList moves={coached} current={explore ? -1 : index} onSelect={go} />
+              <CoachList
+                moves={coached}
+                current={explore ? -1 : index}
+                onSelect={(ply) => {
+                  go(ply);
+                  // On a phone the board may be scrolled out of view above the list.
+                  if (boardCol.current && boardCol.current.getBoundingClientRect().top < 0) boardCol.current.scrollIntoView({ behavior: 'smooth' });
+                }}
+              />
             </div>
           )}
         </aside>
 
-        <section className="board-col">
+        <section className="board-col" ref={boardCol}>
           <PlayerBar name={top.name} rating={top.rating} clock={clockFor(topColor)} />
           <div className="board-row">
             <EvalBar score={shownScore} orientation={orientation} />

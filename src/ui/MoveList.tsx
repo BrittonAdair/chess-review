@@ -39,8 +39,14 @@ export function MoveList({ plies, current, onSelect, reviews, timeControl }: Pro
   const listRef = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
-    const el = listRef.current?.querySelector<HTMLElement>('[aria-current="true"]');
-    el?.scrollIntoView({ block: 'nearest' });
+    // Scroll the list itself, never the page: on a phone scrollIntoView would drag you off the board.
+    const list = listRef.current;
+    const el = list?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (!list || !el) return;
+    const l = list.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    if (r.top < l.top) list.scrollTop -= l.top - r.top;
+    else if (r.bottom > l.bottom) list.scrollTop += r.bottom - l.bottom;
   }, [current]);
 
   if (plies.length === 0) return <p className="muted move-empty">No moves (position only).</p>;
