@@ -3,8 +3,9 @@ import type { Arrow } from 'react-chessboard';
 import type { Classification } from '../analysis/classify';
 import { buildLine, type Line } from '../analysis/line';
 import { formatScore } from '../analysis/score';
-import { COACHED, coachGame, coachPly } from '../analysis/coach/coach';
+import { COACHED, coachGame, coachPly, polishGame, sharpen, yourChance } from '../analysis/coach/coach';
 import { pawnPurposes } from '../analysis/coach/pawns';
+import { flipVoice } from '../analysis/coach/voice';
 import { applyBoardMove, exploreFen, tryMove, tryUci, type ExploreState } from '../game/explore';
 import { uciToSan } from '../game/notation';
 import { fenAt } from '../game/parse';
@@ -220,7 +221,19 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
     () => (review ? coachGame(game, review, analysis.evals, deep.results, mySide) : []),
     [game, review, analysis.evals, deep.results, mySide],
   );
-  const notes = useMemo(() => coachPly(game, review, analysis.evals, deep.results, index), [game, review, analysis.evals, deep.results, index]);
+  const polish = useMemo(
+    () => (review && !coached.length ? polishGame(game, review, analysis.evals, deep.results, mySide) : []),
+    [game, review, analysis.evals, deep.results, mySide, coached],
+  );
+  const myMove = lastMove?.color === mySide;
+  const { notes, chance, better } = useMemo(() => {
+    const notes = coachPly(game, review, analysis.evals, deep.results, index, myMove);
+    return {
+      notes,
+      chance: myMove || !notes.length ? undefined : yourChance(game, review, analysis.evals, deep.results, index, notes[0]!.group),
+      better: myMove ? sharpen(game, review, analysis.evals, deep.results, index) : [],
+    };
+  }, [game, review, analysis.evals, deep.results, index, myMove]);
   const pawnIdeas = useMemo(
     () => (lastMove && moveReview && !COACHED.includes(moveReview.label) ? pawnPurposes(lastMove.fenBefore, lastMove.uci) : []),
     [lastMove, moveReview],
@@ -244,7 +257,7 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
     : explore
       ? 'your side line'
       : lastMove
-        ? `${lastMove.moveNumber}${lastMove.color === 'w' ? '.' : '...'} ${lastMove.san}`
+        ? `${lastMove.moveNumber}${lastMove.color === 'w' ? '.' : '...'} ${lastMove.san} · ${myMove ? 'your' : 'their'} move`
         : 'start of the game';
 
   const top = orientation === 'white' ? meta.black : meta.white;
@@ -294,27 +307,50 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
             <strong>✦ Coach</strong>
             <span className="muted small">{coachContext}</span>
           </div>
-          {inGameView && notes.length > 0 && <CoachNotes notes={notes} />}
+          {inGameView && notes.length > 0 && <CoachNotes notes={notes} chance={chance} />}
           {inGameView && lastMove && pawnIdeas.length > 0 && (
             <div className="pawn-ideas">
               <strong>What {lastMove.san} does</strong>
               <ul>
                 {pawnIdeas.map((p) => (
-                  <li key={p.id}>It {p.text}.</li>
+                  <li key={p.id}>It {myMove ? p.text : flipVoice(p.text)}.</li>
                 ))}
               </ul>
             </div>
           )}
-          {inGameView && lastMove && moveReview && !notes.length && !pawnIdeas.length && (
-            <p className="muted small">Nothing to fix on this move.</p>
+          {inGameView && better.length > 0 && (
+            <>
+              <p className="small">Good move. Here's what could make it better:</p>
+              <CoachNotes notes={better} />
+            </>
+          )}
+          {inGameView && lastMove && moveReview && !notes.length && !better.length && (
+            <p className="muted small">
+              {moveReview.label === 'theory'
+                ? 'A known opening move. Knowing the idea behind it helps more than knowing the move.'
+                : moveReview.label === 'forced'
+                ? 'The only legal move. If the position is bad, look a move or two earlier for the cause.'
+                : !myMove
+                ? 'No big mistake from them here. Before you go on, work out what this move wants to do.'
+                : betterMove
+                  ? `This holds up well. The engine likes ${betterMove} a little more, so compare the two.`
+                  : "This holds up well. Before you go on, guess their best reply and see if you're right."}
+            </p>
           )}
           {playback && <p className="muted small">Watching the engine's line. Stop it to get back.</p>}
           {explore && !playback && <p className="muted small">You're off the game's path. Go back to the game to see the coach.</p>}
           {review && analysis.status === 'done' && plies.length > 0 && (
             <div className="coach-summary">
-              <h3>Your costly moves</h3>
+              <h3>{coached.length ? 'Your costly moves' : 'What to sharpen'}</h3>
+              {!coached.length && (
+                <p className="muted small">
+                  {polish.length
+                    ? 'No costly moves here. These good moves had the most room to improve:'
+                    : "No costly moves here, and nothing smaller that the coach can explain. Compare your moves with the engine's to look deeper."}
+                </p>
+              )}
               <CoachList
-                moves={coached}
+                moves={coached.length ? coached : polish}
                 current={explore ? -1 : index}
                 onSelect={(ply) => {
                   go(ply);

@@ -4,6 +4,8 @@ import type { Ply } from '../../game/types';
 import type { PositionEval, Score } from '../score';
 import { coachMove } from './coach';
 import { pawnPurposes } from './pawns';
+import { THEMES } from './themes';
+import { flipVoice, theirName } from './voice';
 import { findTactic, lineGain } from './tactics';
 
 const cp = (v: number): Score => ({ kind: 'cp', cp: v });
@@ -116,5 +118,19 @@ describe('coachMove', () => {
     const fen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
     const p = ply(fen, 'Nf3');
     expect(coachMove(p, pe(fen, ['g1f3']), pe(p.fenAfter, ['b8c6']))).toEqual([]);
+  });
+});
+
+describe('the opponent\'s moves', () => {
+  it('turns notes around so "you" is always the reader', () => {
+    expect(flipVoice('Your knight on d1 is left undefended.')).toBe('Their knight on d1 is left undefended.');
+    expect(flipVoice('This lets them play Nc7+, which forks the king and rook.')).toBe('This lets you play Nc7+, which forks the king and rook.');
+    expect(flipVoice('h3 stops Bg4, their best move now. Your pawn would guard g4.')).toBe('h3 stops Bg4, your best move now. Their pawn would guard g4.');
+    expect(flipVoice('You take the rook on b1')).toBe('They take the rook on b1');
+  });
+  it('names what they did', () => {
+    expect(theirName(THEMES['missed-fork'].name)).toBe('They missed a fork');
+    expect(theirName(THEMES.hung.name)).toBe('They left a piece hanging');
+    expect(theirName(THEMES['early-queen'].name)).toBe('Queen out too early');
   });
 });

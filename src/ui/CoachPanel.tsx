@@ -1,16 +1,22 @@
 import type { CoachedMove, Note } from '../analysis/coach/coach';
 import { THEMES } from '../analysis/coach/themes';
+import { theirName } from '../analysis/coach/voice';
 import { MoveIcon } from './classificationStyle';
 
-/** The coach's notes on one move: what the pattern is, what happened here, and a habit to build. */
-export function CoachNotes({ notes, tips = true }: { notes: Note[]; tips?: boolean }) {
+/**
+ * The coach's notes on one move: what the pattern is, what happened here, and a habit to build.
+ * For the opponent's move, pass `chance` (what it meant for you); it replaces the habit.
+ */
+export function CoachNotes({ notes, chance }: { notes: Note[]; chance?: string | null }) {
+  const theirs = chance !== undefined;
   return (
     <ul className="coach-notes">
       {notes.map((n, i) => (
         <li key={n.id + i} className={`coach-note ${n.group}`}>
-          <strong>{THEMES[n.id].name}</strong>
+          <strong>{theirs ? theirName(THEMES[n.id].name) : THEMES[n.id].name}</strong>
           <p>{n.text}</p>
-          {tips && i === 0 && n.id !== 'unclear' && <p className="muted small">{THEMES[n.id].tip}</p>}
+          {theirs && i === 0 && chance && <p className="muted small">{chance}</p>}
+          {!theirs && i === 0 && n.id !== 'unclear' && <p className="muted small">{THEMES[n.id].tip}</p>}
         </li>
       ))}
     </ul>
@@ -19,7 +25,6 @@ export function CoachNotes({ notes, tips = true }: { notes: Note[]; tips?: boole
 
 /** Your costly moves in this game, each with its main pattern. Click to jump there. */
 export function CoachList({ moves, current, onSelect }: { moves: CoachedMove[]; current: number; onSelect: (ply: number) => void }) {
-  if (!moves.length) return <p className="muted small">No costly moves from you in this game.</p>;
   return (
     <ul className="coach-list">
       {moves.map((m) => (

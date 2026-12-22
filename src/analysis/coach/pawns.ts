@@ -58,7 +58,7 @@ export function pawnPurposes(fen: string, uci: string): PawnPurpose[] {
 
   // A break offers a pawn trade: it hits an enemy pawn (they hit each other).
   const breaks = m.captured ? [] : enemy.filter((p) => p.type === 'p');
-  if (breaks.length) add('pawn-break', `challenges the ${list(breaks.map(label))} and opens lines if they trade`, [m.to, ...breaks.map((p) => p.square)]);
+  if (breaks.length) add('pawn-break', `challenges the ${list(breaks.map(label))} and opens lines after a trade`, [m.to, ...breaks.map((p) => p.square)]);
 
   const king = post.findPiece({ type: 'k', color: them })[0]!;
   const castled = relRank(king, them) <= 2 && (fileOf(king) >= 5 || fileOf(king) <= 2);

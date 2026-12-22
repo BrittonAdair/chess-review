@@ -6,6 +6,7 @@ import type { GameReview, MoveReview } from '../review';
 import type { PositionEval } from '../score';
 import { fileOf, label, mobility, NAME, other, pieces, relRank, VALUE } from './board';
 import { pawnPurposes, type PawnId } from './pawns';
+import { flipVoice } from './voice';
 import { findTactic, lineGain, type Tactic, type TacticId } from './tactics';
 
 export type NoteId =
@@ -179,14 +180,45 @@ function prevented(ply: Ply, best: Move, after: Chess, reply: string): { san: st
   return null;
 }
 
-/** Notes for one ply of a reviewed game, or none if the move was fine or isn't analyzed yet. */
-export function coachPly(game: ParsedGame, review: GameReview | undefined, evals: (PositionEval | undefined)[], deep: Record<number, PositionEval>, n: number): Note[] {
+type Evals = (PositionEval | undefined)[];
+type Deep = Record<number, PositionEval>;
+
+/**
+ * Notes for one ply of a reviewed game, or none if the move was fine or isn't analyzed yet.
+ * `mine` is false for the opponent's moves, so the notes talk about them instead of you.
+ */
+export function coachPly(game: ParsedGame, review: GameReview | undefined, evals: Evals, deep: Deep, n: number, mine = true): Note[] {
+  return notesIf(game, review, evals, deep, n, (l) => COACHED.includes(l)).map((x) => (mine ? x : { ...x, text: flipVoice(x.text) }));
+}
+
+/** For a good move of yours that wasn't the best one: what the better move had going for it. */
+export function sharpen(game: ParsedGame, review: GameReview | undefined, evals: Evals, deep: Deep, n: number): Note[] {
+  return notesIf(game, review, evals, deep, n, (l) => l === 'okay')
+    .filter((x) => x.id !== 'unclear')
+    .slice(0, 1);
+}
+
+function notesIf(game: ParsedGame, review: GameReview | undefined, evals: Evals, deep: Deep, n: number, want: (l: Classification) => boolean): Note[] {
   const m = review?.moves[n - 1];
   const ply = game.plies[n - 1];
   const before = deep[n - 1] ?? evals[n - 1];
   const after = deep[n] ?? evals[n];
-  if (!m || !ply || !before || !after || !COACHED.includes(m.label)) return [];
+  if (!m || !ply || !before || !after || !want(m.label)) return [];
   return coachMove(ply, before, after);
+}
+
+/** After the opponent's costly move: where the chance came from, and what you did with it. */
+export function yourChance(game: ParsedGame, review: GameReview | undefined, evals: Evals, deep: Deep, n: number, group: Group): string | null {
+  const prev = review?.moves[n - 2];
+  if (group === 'missed' && prev && COACHED.includes(prev.label)) return `Your ${game.plies[n - 2]!.san} gave them this chance, so look at that move too.`;
+  const uci = (deep[n] ?? evals[n])?.lines[0]?.pv[0];
+  const best = uci ? tryMove(game.plies[n - 1]!.fenAfter, uci)?.move.san : undefined;
+  if (!best) return null;
+  const next = game.plies[n];
+  const r = review?.moves[n];
+  if (!next || !r) return `Your best answer was ${best}.`;
+  if (next.uci === uci) return `You found the best answer, ${best}.`;
+  return COACHED.includes(r.label) ? `Your chance was ${best}, but you played ${next.san}.` : `Your ${next.san} was a good answer. The engine liked ${best} a little more.`;
 }
 
 export interface CoachedMove {
@@ -203,4 +235,17 @@ export function coachGame(game: ParsedGame, review: GameReview, evals: (Position
     const notes = coachPly(game, review, evals, deep, ply.ply);
     return notes.length ? [{ ply, review: r, notes }] : [];
   });
+}
+
+/** Your good-but-not-best moves, the ones that gave up the most first: what to polish when nothing was costly. */
+export function polishGame(game: ParsedGame, review: GameReview, evals: Evals, deep: Deep, side: 'w' | 'b', max = 3): CoachedMove[] {
+  return game.plies
+    .flatMap((ply) => {
+      const r = review.moves[ply.ply - 1];
+      if (!r || r.mover !== side) return [];
+      const notes = sharpen(game, review, evals, deep, ply.ply);
+      return notes.length ? [{ ply, review: r, notes }] : [];
+    })
+    .sort((a, b) => b.review.pointLoss - a.review.pointLoss)
+    .slice(0, max);
 }
