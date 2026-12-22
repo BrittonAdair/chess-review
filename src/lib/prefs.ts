@@ -23,6 +23,7 @@ export const PREF_MY_USERNAME = 'chess-review.myUsername';
 export const PREF_MY_LICHESS = 'chess-review.myLichess';
 export const DEFAULT_MY_USERNAME = 'nitro2496';
 export const DEFAULT_MY_LICHESS = 'loaf2496';
+export const PREF_TRENDS_TIME = 'chess-review.trendsTime';
 export const PREF_TRAIN_SCOPE = 'chess-review.trainScope';
 
 /** An emptied box in Settings turns that site off; a box never touched uses the default. */

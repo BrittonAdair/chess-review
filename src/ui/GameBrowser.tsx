@@ -6,6 +6,7 @@ import { NO_FILTER, OTHER_OPENING, familyCounts, matches, record, type GameFilte
 import type { Color, GameMeta } from '../game/types';
 import { BoardErrorBoundary } from './BoardErrorBoundary';
 import { GameList } from './GameList';
+import { TimeSelect } from './TimeSelect';
 
 interface Props {
   games: GameMeta[];
@@ -37,7 +38,7 @@ export function GameBrowser({ games, onOpen }: Props) {
   const families = useMemo(() => familyCounts(games, tags, filter), [games, tags, filter]);
   const shown = useMemo(() => games.filter((g) => matches(g, tags.get(g.id), filter)), [games, tags, filter]);
   const summary = record(shown);
-  const filtered = filter.family !== null || filter.color !== null || filter.result !== null;
+  const filtered = filter.family !== null || filter.color !== null || filter.result !== null || filter.time !== null;
   // The preview lists every line of the family (ignoring the chosen line) so you can switch between them.
   const previewTags =
     filter.family && filter.family !== OTHER_OPENING
@@ -77,6 +78,7 @@ export function GameBrowser({ games, onOpen }: Props) {
           <option value="loss">Losses</option>
           <option value="draw">Draws</option>
         </select>
+        <TimeSelect games={games} value={filter.time} onChange={(time) => set({ time })} />
         {filtered && (
           <button className="link-button small" onClick={() => setFilter(NO_FILTER)}>
             Clear

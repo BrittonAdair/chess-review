@@ -1,4 +1,5 @@
 import type { OpeningTag } from '../analysis/openingTag';
+import { matchesTime, type TimeFilter } from './timeFilter';
 import { outcomeFor, type Color, type GameMeta } from './types';
 
 export interface GameFilter {
@@ -8,9 +9,10 @@ export interface GameFilter {
   variation: string | null;
   color: Color | null;
   result: 'win' | 'loss' | 'draw' | null;
+  time: TimeFilter;
 }
 
-export const NO_FILTER: GameFilter = { family: null, variation: null, color: null, result: null };
+export const NO_FILTER: GameFilter = { family: null, variation: null, color: null, result: null, time: null };
 export const OTHER_OPENING = 'Other';
 
 export const familyOf = (tag: OpeningTag | null | undefined) => tag?.family ?? OTHER_OPENING;
@@ -27,10 +29,11 @@ export function matches(
   if (on('variation') && tag?.name !== f.variation) return false;
   if (on('color') && g.myColor !== f.color) return false;
   if (on('result') && outcomeFor(g.result, g.myColor) !== f.result) return false;
+  if (on('time') && !matchesTime(g, f.time)) return false;
   return true;
 }
 
-/** Opening families with game counts (under the color and result filters), most played first. */
+/** Opening families with game counts (under the other filters), most played first. */
 export function familyCounts(games: GameMeta[], tags: Map<string, OpeningTag | null>, f: GameFilter) {
   const counts = new Map<string, number>();
   for (const g of games) {

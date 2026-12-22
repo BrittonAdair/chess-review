@@ -5,7 +5,9 @@ import type { GamePhase } from '../analysis/phase';
 import { colorOf } from '../analysis/puzzles';
 import { aggregateTrends, gameTrend, type GameTrend } from '../analysis/trends';
 import type { GameMeta } from '../game/types';
-import { loadMyNames } from '../lib/prefs';
+import { matchesTime, type TimeFilter } from '../game/timeFilter';
+import { loadMyNames, loadPref, PREF_TRENDS_TIME, savePref } from '../lib/prefs';
+import { TimeSelect } from './TimeSelect';
 import { useBatchAnalysis } from './useBatchAnalysis';
 
 interface Props {
@@ -33,7 +35,11 @@ export function TrendsScreen({ loadedGames, onBack, onOpenGame }: Props) {
 
   // Only your own games count, from either site.
   const [names] = useState(loadMyNames);
-  const mine = useMemo(() => (games ?? []).filter((g) => g.game.meta.source !== 'fen' && colorOf(g.game.meta, names)), [games, names]);
+  const [time, setTime] = useState<TimeFilter>(() => loadPref(PREF_TRENDS_TIME) || null);
+  const all = useMemo(() => (games ?? []).filter((g) => g.game.meta.source !== 'fen' && colorOf(g.game.meta, names)), [games, names]);
+  const mine = useMemo(() => all.filter((g) => matchesTime(g.game.meta, time)), [all, time]);
+  /** Loaded and analyzed games together, each once, for the time control menu. */
+  const known = useMemo(() => [...new Map([...loadedGames, ...all.map((g) => g.game.meta)].map((m) => [m.id, m])).values()], [loadedGames, all]);
   const rows = useMemo(() => mine.map((g) => gameTrend(g.game, g.review)), [mine]);
   const trends = useMemo(() => aggregateTrends(rows), [rows]);
   const themes = useMemo(
@@ -42,7 +48,7 @@ export function TrendsScreen({ loadedGames, onBack, onOpenGame }: Props) {
   );
   const metaById = useMemo(() => new Map(mine.map((g) => [g.game.meta.id, g.game.meta])), [mine]);
 
-  const toAnalyze = loadedGames.slice(0, size);
+  const toAnalyze = loadedGames.filter((m) => matchesTime(m, time)).slice(0, size);
   const missing = toAnalyze.filter((m) => !metaById.has(m.id)).length;
 
   return (
@@ -59,6 +65,17 @@ export function TrendsScreen({ loadedGames, onBack, onOpenGame }: Props) {
           </span>
         </div>
       </header>
+
+      <div className="filters trends-filter">
+        <TimeSelect
+          games={known}
+          value={time}
+          onChange={(t) => {
+            setTime(t);
+            savePref(PREF_TRENDS_TIME, t ?? '');
+          }}
+        />
+      </div>
 
       <section className="card batch">
         {loadedGames.length === 0 ? (
@@ -105,7 +122,7 @@ export function TrendsScreen({ loadedGames, onBack, onOpenGame }: Props) {
         <p className="muted">Loading your analyzed games…</p>
       ) : trends.games === 0 ? (
         <div className="card">
-          <p>No analyzed games yet.</p>
+          <p>{all.length > 0 ? 'No analyzed games at this time control yet.' : 'No analyzed games yet.'}</p>
           <p className="muted small">Analyze a batch above, or open games from the list; each analyzed game adds to your trends.</p>
         </div>
       ) : (
