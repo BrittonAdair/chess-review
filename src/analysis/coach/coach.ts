@@ -195,22 +195,15 @@ type Deep = Record<number, PositionEval>;
  * `mine` is false for the opponent's moves, so the notes talk about them instead of you.
  */
 export function coachPly(game: ParsedGame, review: GameReview | undefined, evals: Evals, deep: Deep, n: number, mine = true): Note[] {
-  return notesIf(game, review, evals, deep, n, (l) => COACHED.includes(l)).map((x) => (mine ? x : { ...x, text: flipVoice(x.text) }));
+  return notesIf(game, review, evals, deep, n).map((x) => (mine ? x : { ...x, text: flipVoice(x.text) }));
 }
 
-/** For a good move of yours that wasn't the best one: what the better move had going for it. */
-export function sharpen(game: ParsedGame, review: GameReview | undefined, evals: Evals, deep: Deep, n: number): Note[] {
-  return notesIf(game, review, evals, deep, n, (l) => l === 'okay')
-    .filter((x) => x.id !== 'unclear')
-    .slice(0, 1);
-}
-
-function notesIf(game: ParsedGame, review: GameReview | undefined, evals: Evals, deep: Deep, n: number, want: (l: Classification) => boolean): Note[] {
+function notesIf(game: ParsedGame, review: GameReview | undefined, evals: Evals, deep: Deep, n: number): Note[] {
   const m = review?.moves[n - 1];
   const ply = game.plies[n - 1];
   const before = deep[n - 1] ?? evals[n - 1];
   const after = deep[n] ?? evals[n];
-  if (!m || !ply || !before || !after || !want(m.label)) return [];
+  if (!m || !ply || !before || !after || !COACHED.includes(m.label)) return [];
   return coachMove(ply, before, after);
 }
 
@@ -242,17 +235,4 @@ export function coachGame(game: ParsedGame, review: GameReview, evals: (Position
     const notes = coachPly(game, review, evals, deep, ply.ply);
     return notes.length ? [{ ply, review: r, notes }] : [];
   });
-}
-
-/** Your good-but-not-best moves, the ones that gave up the most first: what to polish when nothing was costly. */
-export function polishGame(game: ParsedGame, review: GameReview, evals: Evals, deep: Deep, side: 'w' | 'b', max = 3): CoachedMove[] {
-  return game.plies
-    .flatMap((ply) => {
-      const r = review.moves[ply.ply - 1];
-      if (!r || r.mover !== side) return [];
-      const notes = sharpen(game, review, evals, deep, ply.ply);
-      return notes.length ? [{ ply, review: r, notes }] : [];
-    })
-    .sort((a, b) => b.review.pointLoss - a.review.pointLoss)
-    .slice(0, max);
 }
