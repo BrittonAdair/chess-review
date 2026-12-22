@@ -96,6 +96,13 @@ describe('coachMove', () => {
     expect(notes[0]).toMatchObject({ id: 'pawn-restrict', group: 'pawn' });
     expect(notes[0]!.text).toContain('stops Bg4');
   });
+  it('names the pawn a move drops, even when the better line gives one back later', () => {
+    const fen = 'r1bqkbnr/ppp2ppp/2n5/1B1p4/8/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 1 5';
+    const p = ply(fen, 'Bd7');
+    const best = 'd8e7 d1e2 e7e2 c3e2 f8d6 d2d4 a7a6 b5c6'.split(' ');
+    const notes = coachMove(p, pe(fen, best), pe(p.fenAfter, 'c3d5 f8d6 e1g1 c6e7 b5c4 c7c6 d5e3 g8f6'.split(' ')));
+    expect(notes[0]!.text).toContain('Nxd5, which wins the pawn on d5');
+  });
   it('an even trade is not a hanging piece', () => {
     const fen = '3rk3/8/8/8/8/8/3R4/3RK3 w - - 0 1';
     const p = ply(fen, 'Rxd8+'); // rook for rook: nothing lost

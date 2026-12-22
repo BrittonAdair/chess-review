@@ -23,7 +23,7 @@ export const THEMES: Record<NoteId, { name: string; tip: string }> = {
   'allowed-discovered': { name: 'Allowed a discovered attack', tip: 'Check which of their long-range pieces is waiting behind another.' },
   'allowed-trapped': { name: 'Got a piece trapped', tip: 'Before going deep, make sure the piece has a way back.' },
   'allowed-defender': { name: 'Lost a key defender', tip: 'Do not let one piece carry two jobs.' },
-  'allowed-exchange': { name: 'Let a piece be won', tip: 'Check whether something cheaper can take the piece you just placed.' },
+  'allowed-exchange': { name: 'Let material be won', tip: 'Check whether something cheaper can take what you just placed or left behind.' },
   'allowed-combo': { name: 'Allowed a longer tactic', tip: 'Ask what their most forcing move is after yours.' },
   'pawn-capture': { name: 'Pawn capture skipped', tip: 'Check pawn captures first; they are often the cheapest.' },
   'pawn-promote': { name: 'Passed pawn not pushed', tip: 'Passed pawns want to run.' },

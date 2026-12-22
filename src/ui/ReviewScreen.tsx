@@ -320,7 +320,7 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
           )}
           {inGameView && better.length > 0 && (
             <>
-              <p className="small">Good move. Here's what could make it better:</p>
+              <p className="small">This move works, but here's what could be better:</p>
               <CoachNotes notes={better} />
             </>
           )}

@@ -86,6 +86,10 @@ export function coachMove(ply: Ply, before: PositionEval, after: PositionEval): 
   // The bigger story first: mates, then whichever side of the swing is larger.
   if (notes.length === 2 && missed!.id !== 'mate' && (allowed!.id === 'mate' || replyGain > bestGain)) notes.reverse();
   if (!notes.length) notes.push(...planNotes(ply, best.move, best.after, reply?.pv[0]));
+  // No idea to explain, but the reply does win something it couldn't just have taken after the better move too.
+  if (notes[0]?.id === 'unclear' && allowed && reply && allowed.gain >= 1 && playedGain <= -1 && line.pv[1] !== reply.pv[0]) {
+    return [allowedNote(ply, allowed, reply.pv[0]!)];
+  }
   return notes;
 }
 
@@ -125,7 +129,10 @@ function planNotes(ply: Ply, best: Move, after: Chess, reply: string | undefined
 
   if (best.piece === 'p') {
     const p = purposes.filter((x) => !(stop && x.id === 'pawn-restrict'));
-    for (const x of p.slice(0, stop ? 1 : 2)) add(x.id, `${best.san} ${x.text}.`, x.squares, 'pawn');
+    for (const x of p.slice(0, stop ? 1 : 2)) {
+      const again = x.id === 'pawn-capture' && ply.captured && ply.to === best.to;
+      add(x.id, again ? `${best.san} takes back with the pawn instead of the ${NAME[pre.get(ply.from as Square)!.type]}.` : `${best.san} ${x.text}.`, x.squares, 'pawn');
+    }
   } else if (best.isKingsideCastle() || best.isQueensideCastle()) {
     add('castle', `${best.san} gets your king safe and brings a rook toward the middle.`);
   } else if (early && (best.piece === 'n' || best.piece === 'b') && HOME[best.piece][me].includes(best.from)) {
