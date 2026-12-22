@@ -1663,6 +1663,21 @@ button.danger {
 .coach-note.pawn { --note: var(--cls-critical); }
 .coach-note.plan { --note: var(--cls-inaccuracy); }
 
+/* How far to trust a note: shown on the board by a deeper search, or the coach's reading. */
+.sure {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  color: var(--muted);
+  border: 1px solid currentColor;
+}
+
+.sure.proved {
+  color: var(--cls-best);
+}
+
 .pawn-ideas {
   margin-bottom: 14px;
   line-height: 1.45;

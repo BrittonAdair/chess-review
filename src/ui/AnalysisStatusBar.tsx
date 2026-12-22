@@ -46,21 +46,21 @@ export function AnalysisStatusBar({ analysis, deep }: Props) {
   if (deep.status === 'done') {
     return (
       <div className="analysis-status muted small">
-        {pass1} · {deep.total} key move{deep.total === 1 ? '' : 's'} deep-checked
+        {pass1} · costly moves double-checked
       </div>
     );
   }
   if (deep.status === 'paused') {
     return (
       <div className="analysis-status muted small">
-        {pass1} · deep check paused while exploring ({deep.done}/{deep.total})
+        {pass1} · double-check paused while exploring ({deep.done}/{deep.total})
       </div>
     );
   }
   if (deep.status === 'error') {
     return (
       <div className="analysis-status">
-        <span className="error small">Deep check failed: {deep.error}</span>
+        <span className="error small">Double-check failed: {deep.error}</span>
         <button className="secondary small-btn" onClick={() => void deep.start()}>
           Retry
         </button>
@@ -71,7 +71,7 @@ export function AnalysisStatusBar({ analysis, deep }: Props) {
     <Progress
       done={deep.done}
       total={deep.total}
-      text={deep.status === 'cancelled' ? `Deep check stopped ${deep.done}/${deep.total}` : `Deep check ${deep.done}/${deep.total}`}
+      text={deep.status === 'cancelled' ? `Double-check stopped ${deep.done}/${deep.total}` : `Double-checking costly moves ${deep.done}/${deep.total}`}
       running={deep.status !== 'cancelled'}
       onCancel={deep.cancel}
       onResume={() => void deep.start()}

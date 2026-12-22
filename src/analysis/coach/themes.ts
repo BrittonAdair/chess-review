@@ -46,6 +46,19 @@ export const THEMES: Record<NoteId, { name: string; tip: string }> = {
   activity: { name: 'Left a piece passive', tip: 'Find your worst-placed piece and improve it.' },
   defend: { name: 'Missed adding a defender', tip: 'Protect what is under pressure before moving on.' },
   trade: { name: 'Avoided a good trade', tip: 'Trade when it helps your structure or removes their best piece.' },
+  opposition: { name: 'Missed the opposition', tip: 'With only kings and pawns left, try to face their king with one square between.' },
+  'rook-behind': { name: 'Rook not behind the passed pawn', tip: 'Rooks work best behind passed pawns, yours or theirs.' },
+  'make-passer': { name: 'Missed making a passed pawn', tip: 'In endgames, look for the pawn move that leaves nothing in its way.' },
+  'stop-passer': { name: 'Let a passed pawn run', tip: 'Block a passed pawn before it gets far.' },
+  'trade-ahead': { name: 'Avoided a trade while ahead', tip: "When you're ahead, trade pieces and keep pawns." },
+  'king-attack': { name: 'Missed joining the attack', tip: 'An attack usually needs three pieces. Bring one more before you strike.' },
+  'king-pawns': { name: 'Loosened your king', tip: 'Leave the pawns in front of your king alone while their pieces aim at it.' },
+  'king-guard': { name: 'Took a guard off your king', tip: 'Count attackers and defenders around your king before moving a piece away.' },
+  'weak-pawn': { name: 'Left yourself a weak pawn', tip: 'Before a pawn trade, picture which pawns are left without neighbors.' },
+  outpost: { name: 'Missed a strong knight square', tip: 'Look for squares your pawn holds and their pawns can never attack.' },
+  'gave-outpost': { name: 'Gave up a key square', tip: 'Pawns never move back, so check which squares each push gives away.' },
+  'shut-in': { name: 'Shut in your bishop', tip: 'Before a pawn move, check which of your bishops it blocks.' },
+  stalemate: { name: 'Stalemate', tip: 'When you are winning big, make sure they still have a legal move.' },
   unclear: { name: 'No clear pattern', tip: 'Play through the better line to see the idea.' },
 };
 
@@ -61,13 +74,19 @@ export interface Theme {
   examples: { meta: GameMeta; ply: number; san: string; loss: number; text: string }[];
 }
 
+/** Your costly moves the coach hasn't double-checked, so they aren't counted. */
+export function uncheckedCount(games: { data: AnalyzedGame; side: 'w' | 'b' }[]): number {
+  return games.reduce((s, { data: d, side }) => s + coachGame(d.game, d.review, d.evals, d.deep, side).filter((c) => !c.notes.length).length, 0);
+}
+
 /** What costs you most, across games: each costly move counts once, under its main note. */
 export function themesOf(games: { data: AnalyzedGame; side: 'w' | 'b' }[]): Theme[] {
   const by = new Map<NoteId, Theme & { ids: Set<string> }>();
   for (const { data, side } of games) {
     const { game, review, evals, deep } = data;
     for (const c of coachGame(game, review, evals, deep, side)) {
-      const n = c.notes[0]!;
+      const n = c.notes[0];
+      if (!n) continue; // not double-checked yet
       const id: NoteId = n.id === 'allowed-free-piece' ? 'hung' : n.id;
       const t = by.get(id) ?? { id, group: n.group, count: 0, games: 0, lost: 0, examples: [], ids: new Set<string>() };
       t.count++;

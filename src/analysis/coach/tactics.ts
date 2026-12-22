@@ -23,7 +23,7 @@ interface Step {
 }
 
 /** Longest stretch of the engine line we read; its tail is less reliable. */
-const MAX_PLIES = 8;
+const MAX_PLIES = 10;
 
 function play(fen: string, pv: string[]): Step[] {
   const out: Step[] = [];
@@ -41,14 +41,19 @@ function play(fen: string, pv: string[]): Step[] {
   return out;
 }
 
-/** Material the side to move wins over the line, counted after the opponent's last reply in it. */
+/**
+ * Material the side to move wins over the line, counted after the opponent's last reply in it.
+ * Longer lines must still show it two moves apart: a piece won and then lost back wins nothing.
+ */
 export function lineGain(fen: string, pv: string[]): number {
   const steps = play(fen, pv);
   if (!steps.length) return 0;
   const me = steps[0]!.move.color;
   const even = steps.length - (steps.length % 2);
-  const end = even > 0 ? steps[even - 1]!.after : steps[0]!.after;
-  return balance(end, me) - balance(steps[0]!.before, me);
+  const start = balance(steps[0]!.before, me);
+  if (even === 0) return balance(steps[0]!.after, me) - start;
+  const at = (n: number) => balance(steps[n - 1]!.after, me) - start;
+  return even >= 6 ? Math.min(at(even), at(even - 2)) : at(even);
 }
 
 /**
@@ -94,7 +99,10 @@ function patternAt(steps: Step[], i: number, me: Color): Omit<Tactic, 'gain'> | 
   const later = steps.slice(i + 1).filter((s) => s.move.color === me && s.move.captured);
   const taken = (sq: string) => later.some((s) => s.move.to === sq);
 
-  if (move.captured && move.captured !== 'p' && !before.isAttacked(move.to, them)) {
+  // Taking back in a trade isn't winning a free piece.
+  const prev = steps[i - 1]?.move;
+  const takesBack = prev?.captured !== undefined && prev.to === move.to;
+  if (move.captured && move.captured !== 'p' && !takesBack && !before.isAttacked(move.to, them)) {
     const p = { type: move.captured, square: move.to };
     return { id: 'free-piece', text: `${move.san} takes the undefended ${label(p)}`, squares: [move.to] };
   }

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Engine, SearchOptions, SearchResult } from '../engine/stockfish';
 import { metaFromPastedText, parseGame } from '../game/parse';
 import { buildLine, formatLine } from './line';
-import { runPass2, selectDeepTargets } from './pass2';
+import { runPass2, selectDeepTargets, selectFullTargets } from './pass2';
 import type { GameReview, MoveReview } from './review';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -32,8 +32,14 @@ describe('selectDeepTargets', () => {
   );
 
   it('picks my Inaccuracy-or-worse moves plus all turning points, as positions before the move', () => {
-    expect(selectDeepTargets(r, 'white')).toEqual([1, 2, 4, 6]);
-    expect(selectDeepTargets(r, 'black')).toEqual([1, 5, 6]);
+    expect(selectFullTargets(r, 'white')).toEqual([1, 2, 4, 6]);
+    expect(selectFullTargets(r, 'black')).toEqual([1, 5, 6]);
+  });
+
+  it('looks at both sides of every costly move, mine first', () => {
+    expect(selectDeepTargets(r, 'white')).toEqual([2, 2.25, 3, 3.25, 4, 4.25, 5, 5.25, 6, 6.25, 7, 7.25, 1, 1.25]);
+    expect(selectDeepTargets(r, 'white', true)).toEqual([2, 2.25, 3, 3.25, 4, 4.25, 5, 5.25, 6, 6.25, 7, 7.25]);
+    expect(selectDeepTargets(r, 'black', true)).toEqual([1, 1.25, 2, 2.25, 5, 5.25, 6, 6.25]);
   });
 });
 
@@ -55,6 +61,15 @@ describe('runPass2', () => {
     expect(calls.every((c) => c[1].multiPV === 3 && c[1].depth === 20)).toBe(true);
     expect(Object.keys(res).sort()).toEqual(['0', '2', '3']);
     expect(res[2]!.lines[0]!.pv).toEqual(['a2a3', 'a7a6']);
+  });
+
+  it('tests a claim from the other side, and skips the test when nothing is claimed', async () => {
+    const g = parseGame(metaFromPastedText('1. e4 d5 2. Nc3'));
+    const search = vi.fn(async (fen: string): Promise<SearchResult> => ({ depth: 18, bestMove: null, lines: [{ score: { kind: 'cp', cp: 0 }, pv: fen.includes(' w ') ? ['e4d5', 'g8f6'] : ['g8f6'] }] }));
+    const res = await runPass2(g, { newGame: vi.fn(), search }, [2, 2.25, 1, 1.25], { search: { depth: 20 }, full: [2] });
+    expect(search).toHaveBeenCalledTimes(3); // both positions, and the one after exd5; nothing after ...Nf6
+    expect(res[2.25]!.fen).toContain('3P4');
+    expect(res[1.25]!.lines).toEqual([]);
   });
 
   it('passes a movetime limit through', async () => {

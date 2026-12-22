@@ -3,7 +3,9 @@ import type { Arrow } from 'react-chessboard';
 import type { Classification } from '../analysis/classify';
 import { buildLine, type Line } from '../analysis/line';
 import { formatScore } from '../analysis/score';
-import { COACHED, coachGame, coachPly, yourChance } from '../analysis/coach/coach';
+import { checkPly, coachGame, COACHED, yourChance } from '../analysis/coach/coach';
+import { clockNote } from '../analysis/coach/clock';
+import { habitNote } from '../analysis/coach/habits';
 import { pawnPurposes } from '../analysis/coach/pawns';
 import { flipVoice } from '../analysis/coach/voice';
 import { applyBoardMove, exploreFen, tryMove, tryUci, type ExploreState } from '../game/explore';
@@ -16,6 +18,7 @@ import { timeStats } from '../analysis/timeStats';
 import { AnalysisStatusBar } from './AnalysisStatusBar';
 import { CLASSIFICATION_INFO, MoveIcon } from './classificationStyle';
 import { CoachList, CoachNotes } from './CoachPanel';
+import { useHabits } from './useHabits';
 import { EvalBar } from './EvalBar';
 import { ExploreBanner } from './ExploreBanner';
 import { GameSummary } from './GameSummary';
@@ -222,13 +225,16 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
     [game, review, analysis.evals, deep.results, mySide],
   );
   const myMove = lastMove?.color === mySide;
-  const { notes, chance } = useMemo(() => {
-    const notes = coachPly(game, review, analysis.evals, deep.results, index, myMove);
+  const habits = useHabits(deep.status === 'done');
+  const { check, chance, extra } = useMemo(() => {
+    const check = checkPly(game, review, analysis.evals, deep.results, index, myMove);
+    const top = check.notes[0];
     return {
-      notes,
-      chance: myMove || !notes.length ? undefined : yourChance(game, review, analysis.evals, deep.results, index, notes[0]!.group),
+      check,
+      chance: myMove || !top ? undefined : yourChance(game, review, analysis.evals, deep.results, index, top.group),
+      extra: myMove && top ? [habitNote(habits, top.id, meta.id), clockNote(game, index)] : [],
     };
-  }, [game, review, analysis.evals, deep.results, index, myMove]);
+  }, [game, review, analysis.evals, deep.results, index, myMove, habits, meta.id]);
   const pawnIdeas = useMemo(
     () => (lastMove && moveReview && !COACHED.includes(moveReview.label) ? pawnPurposes(lastMove.fenBefore, lastMove.uci) : []),
     [lastMove, moveReview],
@@ -302,7 +308,17 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
             <strong>✦ Coach</strong>
             <span className="muted small">{coachContext}</span>
           </div>
-          {inGameView && notes.length > 0 && <CoachNotes notes={notes} chance={chance} />}
+          {inGameView && check.notes.length > 0 && <CoachNotes notes={check.notes} chance={chance} extra={extra} />}
+          {inGameView && check.status === 'unchecked' && (
+            <p className="muted small">
+              {deep.status === 'running' || deep.status === 'waiting' || analysis.status !== 'done'
+                ? 'This looks costly. Double-checking with a deeper search before I explain it…'
+                : "This looks costly, but the double-check hasn't finished, so I won't explain it yet. Resume it to see why."}
+            </p>
+          )}
+          {inGameView && check.status === 'cleared' && (
+            <p className="muted small">This looked costly at first, but a deeper search says it was about as good as the alternatives.</p>
+          )}
           {inGameView && lastMove && pawnIdeas.length > 0 && (
             <div className="pawn-ideas">
               <strong>What {lastMove.san} does</strong>
@@ -313,7 +329,7 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
               </ul>
             </div>
           )}
-          {inGameView && lastMove && moveReview && !notes.length && !pawnIdeas.length && (
+          {inGameView && lastMove && moveReview && check.status === 'quiet' && !pawnIdeas.length && (
             <p className="muted small">The engine doesn't see a problem with this move.</p>
           )}
           {playback && <p className="muted small">Watching the engine's line. Stop it to get back.</p>}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PASS2_DEPTH, runPass2, selectDeepTargets, type DeepSearch } from '../analysis/pass2';
+import { PASS2_DEPTH, runPass2, selectDeepTargets, selectFullTargets, type DeepSearch } from '../analysis/pass2';
 import type { GameReview } from '../analysis/review';
 import type { PositionEval } from '../analysis/score';
 import { getEngine, isAbortError } from '../engine/stockfish';
@@ -18,8 +18,8 @@ export interface DeepState {
 }
 
 /**
- * Pass 2: once pass 1 and the review are complete, deep-analyzes my flagged moves and the
- * turning points. Results are saved after every position, so it resumes where it left off.
+ * Pass 2: once pass 1 and the review are complete, looks again, deeper, at both sides of every
+ * costly move, so the coach can check itself before it explains anything. Results are saved after every position, so it resumes where it left off.
  */
 export function useDeepAnalysis(game: ParsedGame, review: GameReview | undefined, pass1Done: boolean, paused = false) {
   const [state, setState] = useState<DeepState>({ status: 'waiting', results: {}, done: 0, total: 0 });
@@ -42,6 +42,7 @@ export function useDeepAnalysis(game: ParsedGame, review: GameReview | undefined
     try {
       const results = await runPass2(game, getEngine(), targets, {
         search,
+        full: review ? selectFullTargets(review, game.meta.myColor) : [],
         existing: resultsRef.current,
         signal: ac.signal,
         onProgress: (i, result, done) => {
@@ -61,6 +62,7 @@ export function useDeepAnalysis(game: ParsedGame, review: GameReview | undefined
       }
       setState((s) => ({ ...s, status: 'error', error: (e as Error).message }));
     }
+    // `targets` already changes whenever the review does.
   }, [game, targets, search]);
 
   const cancel = useCallback(() => controller.current?.abort(), []);

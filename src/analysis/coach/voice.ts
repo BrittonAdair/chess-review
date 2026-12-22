@@ -13,5 +13,5 @@ export function flipVoice(text: string): string {
 
 /** "Missed fork" as something the opponent did: "They missed a fork". Names that aren't actions stay as they are. */
 export function theirName(name: string): string {
-  return /^(Missed|Allowed|Left|Got|Lost|Let|Delayed|Moved|Avoided) /.test(name) ? `They ${name[0]!.toLowerCase()}${name.slice(1)}` : name;
+  return /^(Missed|Allowed|Left|Got|Lost|Let|Delayed|Moved|Avoided|Gave|Took|Loosened|Shut) /.test(name) ? `They ${name[0]!.toLowerCase()}${flipVoice(name.slice(1)).replace('yourself', 'themselves')}` : name;
 }

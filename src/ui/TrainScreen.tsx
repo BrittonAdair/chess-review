@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Arrow } from 'react-chessboard';
-import { coachPly } from '../analysis/coach/coach';
+import { checkPly } from '../analysis/coach/coach';
 import { evaluateMove } from '../analysis/evaluateMove';
 import { buildLine, type LineMove } from '../analysis/line';
 import { gradeAttempt, recordAttempt, type AttemptResult, type TrainScope } from '../analysis/puzzles';
@@ -272,7 +272,7 @@ export function TrainScreen({ onBack, onOpenGame }: Props) {
 
           {finished && source && (
             <>
-              <CoachNotes notes={coachPly(source.game, source.review, source.evals, source.deep, puzzle.ply)} />
+              <CoachNotes notes={checkPly(source.game, source.review, source.evals, source.deep, puzzle.ply).notes} />
               <button className="link-button small" onClick={() => onOpenGame(source.game.meta, puzzle.ply)}>
                 Open this move in the game review
               </button>

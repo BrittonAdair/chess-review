@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { loadAnalyzedGames, type AnalyzedGame } from '../analysis/analyzedGames';
-import { THEMES, themesOf, type Theme } from '../analysis/coach/themes';
+import { THEMES, themesOf, uncheckedCount, type Theme } from '../analysis/coach/themes';
 import type { GamePhase } from '../analysis/phase';
 import { colorOf } from '../analysis/puzzles';
 import { aggregateTrends, gameTrend, type GameTrend } from '../analysis/trends';
@@ -42,14 +42,17 @@ export function TrendsScreen({ loadedGames, onBack, onOpenGame }: Props) {
   const known = useMemo(() => [...new Map([...loadedGames, ...all.map((g) => g.game.meta)].map((m) => [m.id, m])).values()], [loadedGames, all]);
   const rows = useMemo(() => mine.map((g) => gameTrend(g.game, g.review)), [mine]);
   const trends = useMemo(() => aggregateTrends(rows), [rows]);
-  const themes = useMemo(
-    () => themesOf(mine.map((data) => ({ data, side: colorOf(data.game.meta, names) === 'white' ? ('w' as const) : ('b' as const) }))),
-    [mine, names],
-  );
+  const sided = useMemo(() => mine.map((data) => ({ data, side: colorOf(data.game.meta, names) === 'white' ? ('w' as const) : ('b' as const) })), [mine, names]);
+  const themes = useMemo(() => themesOf(sided), [sided]);
+  const unchecked = useMemo(() => uncheckedCount(sided), [sided]);
+  /** Analyzed games whose costly moves have all been double-checked. */
+  const doneIds = useMemo(() => new Set(sided.filter((x) => uncheckedCount([x]) === 0).map((x) => x.data.game.meta.id)), [sided]);
   const metaById = useMemo(() => new Map(mine.map((g) => [g.game.meta.id, g.game.meta])), [mine]);
 
   const toAnalyze = loadedGames.filter((m) => matchesTime(m, time)).slice(0, size);
   const missing = toAnalyze.filter((m) => !metaById.has(m.id)).length;
+  const toCheck = toAnalyze.filter((m) => metaById.has(m.id) && !doneIds.has(m.id)).length;
+  const minutes = Math.ceil(missing * 2 + toCheck * 1.25);
 
   return (
     <main className="trends">
@@ -90,7 +93,7 @@ export function TrendsScreen({ loadedGames, onBack, onOpenGame }: Props) {
             </div>
             <span className="small muted progress-text">
               Game {batch.game} of {batch.total}
-              {batch.moves ? ` · ${batch.move}/${batch.moves}` : ''}
+              {batch.moves ? ` · ${batch.checking ? 'double-checking ' : ''}${batch.move}/${batch.moves}` : ''}
             </span>
             <button className="secondary small-btn" onClick={batch.cancel}>
               Stop
@@ -107,9 +110,9 @@ export function TrendsScreen({ loadedGames, onBack, onOpenGame }: Props) {
                   </option>
                 ))}
               </select>{' '}
-              games <span className="muted">({missing === 0 ? 'all done' : `${missing} still to analyze, about ${Math.ceil(missing * 0.75)} min`})</span>
+              games <span className="muted">({missing + toCheck === 0 ? 'all done' : `${[missing && `${missing} to analyze`, toCheck && `${toCheck} to double-check`].filter(Boolean).join(', ')}, about ${minutes} min`})</span>
             </span>
-            <button className="small-btn" onClick={() => void batch.start(toAnalyze)} disabled={missing === 0}>
+            <button className="small-btn" onClick={() => void batch.start(toAnalyze)} disabled={missing + toCheck === 0}>
               Analyze
             </button>
             {batch.status === 'done' && <span className="muted small">✓ {batch.analyzed} new</span>}
@@ -140,6 +143,11 @@ export function TrendsScreen({ loadedGames, onBack, onOpenGame }: Props) {
 
           <section className="card work-on">
             <h2>What to work on</h2>
+            {unchecked > 0 && (
+              <p className="muted small">
+                {unchecked} costly move{unchecked === 1 ? " isn't" : "s aren't"} counted here yet, because the coach hasn't double-checked {unchecked === 1 ? 'it' : 'them'}. Press Analyze above to do that.
+              </p>
+            )}
             <WorkOn themes={themes} games={trends.games} onOpen={onOpenGame} />
           </section>
 
