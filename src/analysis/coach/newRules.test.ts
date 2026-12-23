@@ -31,6 +31,31 @@ describe('settled material', () => {
   });
 });
 
+describe('my game against pannaras', () => {
+  const at = (fen: string, cpv: number, pv: string): PositionEval => {
+    const c = new Chess(fen);
+    return { fen, depth: 20, lines: [{ score: cp(cpv), pv: pv.split(' ').map((m) => c.move(m).lan) }] };
+  };
+  const mk = (fen: string, san: string) => {
+    const c = new Chess(fen);
+    const m = c.move(san);
+    return { ply: 9, moveNumber: 5, color: 'w', san, from: m.from, to: m.to, uci: m.lan, fenBefore: fen, fenAfter: c.fen() } as Ply;
+  };
+  it('5. Qe2: the knight does the same job and helps castling', () => {
+    const fen = 'rnbqk2r/ppp2ppp/5n2/2bPp3/2B5/2N5/PPPP1PPP/R1BQK1NR w KQkq - 1 5';
+    const p = mk(fen, 'Qe2');
+    const n = coachMove(p, at(fen, 113, 'Nf3 O-O d3 Re8'), at(p.fenAfter, 49, 'O-O d3 Bb4 Bg5'));
+    expect(n[0]!.text).toMatch(/Nf3 attacks the pawn on e5 just like Qe2 does, but it also brings out a new piece and clears the way to castle/);
+  });
+  it('7. d4: it just loses a pawn, even though the line stops mid-trade', () => {
+    const fen = 'rn1q1k1r/ppp2ppp/5n2/2bPQ3/2B3b1/2N5/PPPP1PPP/R1B1K1NR w KQ - 1 7';
+    const p = mk(fen, 'd4');
+    const n = coachMove(p, at(fen, 239, 'h3 Nbd7 Qf4 Bh5 Nge2 h6'), at(p.fenAfter, 48, 'Nc6 Qf4 Nxd4 Bd3 Qd7 h3 Bf5 Bxf5'));
+    expect(n[0]).toMatchObject({ group: 'allowed', sure: 'proved' });
+    expect(n[0]!.text).toContain('Nxd4 wins the pawn on d4');
+  });
+});
+
 describe('king', () => {
   it('counts pieces aiming at the king, not pawns', () => {
     expect(aimedAtKing(new Chess('6k1/5ppp/8/6NQ/8/8/8/6K1 w - - 0 1'), 'w').map((p) => p.type).sort()).toEqual(['n', 'q']);
@@ -132,7 +157,7 @@ describe('checking itself', () => {
   });
   it('explains it when it holds, and says how sure it is', () => {
     const c = checkPly(game, review, quick, { ...t, 2: quick[2]!, 3: quick[3]! }, 3);
-    expect(c.notes[0]).toMatchObject({ id: 'develop', sure: 'likely' });
+    expect(c.notes[0]).toMatchObject({ id: 'early-queen', sure: 'likely' });
   });
   it("won't guess a reason when the engine switched moves", () => {
     const c = checkPly(game, review, quick, { ...t, 2: at(2, 60, ['d2d4', 'e5d4']), 3: quick[3]! }, 3);

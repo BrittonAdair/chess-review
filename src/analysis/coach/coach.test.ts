@@ -119,7 +119,8 @@ describe('coachMove', () => {
     const fen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
     const p = ply(fen, 'Qh5');
     const notes = coachMove(p, pe(fen, ['g1f3', 'b8c6']), pe(p.fenAfter, ['b8c6', 'f1c4']));
-    expect(notes.map((n) => n.id)).toEqual(['develop', 'early-queen']);
+    expect(notes.map((n) => n.id)).toEqual(['early-queen']);
+    expect(notes[0]!.text).toMatch(/^Nf3 .*brings out a new piece/);
   });
   it('stays quiet when you played the best move', () => {
     const fen = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';

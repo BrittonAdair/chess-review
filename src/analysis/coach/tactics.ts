@@ -41,8 +41,28 @@ function play(fen: string, pv: string[]): Step[] {
   return out;
 }
 
+/** What the side to move still gets by finishing trades that were under way in the last few moves. */
+function pendingGain(steps: Step[], n: number): number {
+  const squares = new Set(steps.slice(Math.max(0, n - 3), n).filter((s) => s.move.captured).map((s) => s.move.to));
+  const ch = new Chess(steps[n - 1]!.after.fen());
+  return Math.max(0, ...[...squares].map((sq) => trade(ch, sq)));
+}
+
+function trade(ch: Chess, sq: string): number {
+  const m = ch
+    .moves({ verbose: true })
+    .filter((x) => x.to === sq && x.captured)
+    .sort((a, b) => VALUE[a.piece] - VALUE[b.piece])[0];
+  if (!m) return 0;
+  ch.move(m);
+  const v = VALUE[m.captured!] - Math.max(0, trade(ch, sq));
+  ch.undo();
+  return v;
+}
+
 /**
  * Material the side to move wins over the line, counted after the opponent's last reply in it.
+ * A line can stop halfway through a trade, so what's still there to take back is counted too.
  * Longer lines must still show it two moves apart: a piece won and then lost back wins nothing.
  */
 export function lineGain(fen: string, pv: string[]): number {
@@ -52,7 +72,7 @@ export function lineGain(fen: string, pv: string[]): number {
   const even = steps.length - (steps.length % 2);
   const start = balance(steps[0]!.before, me);
   if (even === 0) return balance(steps[0]!.after, me) - start;
-  const at = (n: number) => balance(steps[n - 1]!.after, me) - start;
+  const at = (n: number) => balance(steps[n - 1]!.after, me) - start + pendingGain(steps, n);
   return even >= 6 ? Math.min(at(even), at(even - 2)) : at(even);
 }
 
@@ -74,6 +94,11 @@ export function findTactic(fen: string, pv: string[], score?: Score): Tactic | n
   for (let i = 0; i < Math.min(steps.length, 5); i += 2) {
     const t = patternAt(steps, i, me);
     if (t) return { ...t, gain, ...(i > 0 ? { setup: first.move.san } : {}) };
+    // Simplest story: after the first move, a pawn that isn't defended well enough just gets taken.
+    const s = steps[i]!;
+    const prev = steps[i - 1]?.move;
+    if (i > 0 && s.move.captured === 'p' && !(prev?.captured && prev.to === s.move.to) && trade(new Chess(s.after.fen()), s.move.to) <= 0)
+      return { id: 'exchange', gain, setup: first.move.san, text: `${s.move.san} wins the pawn on ${s.move.to}`, squares: [s.move.to] };
   }
   // A straight win on one square: count only the captures made there.
   if (first.move.captured) {

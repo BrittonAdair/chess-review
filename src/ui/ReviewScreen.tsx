@@ -370,16 +370,16 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
 
           <nav className="nav-buttons" aria-label="Move navigation">
             <button onClick={nav.first} disabled={atStart} aria-label="First move">
-              ⏮
+              ⏮︎
             </button>
             <button onClick={nav.prev} disabled={atStart} aria-label="Previous move">
-              ◀
+              ◀︎
             </button>
             <button onClick={nav.next} disabled={atEnd} aria-label="Next move">
-              ▶
+              ▶︎
             </button>
             <button onClick={nav.last} disabled={atEnd} aria-label="Last move">
-              ⏭
+              ⏭︎
             </button>
             <button
               className="secondary"
@@ -399,7 +399,7 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
             ) : (
               betterLine && (
                 <button className="secondary small-btn" onClick={() => play(betterLine)}>
-                  ▶ Better line
+                  ▶︎ Better line
                 </button>
               )
             )}
@@ -477,7 +477,7 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
                     </span>
                   ) : (
                     <button className="small-btn" onClick={() => play(betterLine)}>
-                      ▶ Show the better line
+                      ▶︎ Show the better line
                     </button>
                   )}
                 </div>

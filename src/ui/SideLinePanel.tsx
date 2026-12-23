@@ -45,10 +45,10 @@ export function SideLinePanel({ side }: { side: SideLine }) {
       </p>
       <div className="touch-actions touch-only">
         <button className="secondary small-btn" onClick={() => side.setCursor(side.cursor - 1)} disabled={side.cursor === 0} aria-label="Previous move">
-          ◀
+          ◀︎
         </button>
         <button className="secondary small-btn" onClick={() => side.setCursor(side.cursor + 1)} disabled={side.cursor >= side.moves.length} aria-label="Next move">
-          ▶
+          ▶︎
         </button>
         <button className="secondary small-btn" onClick={side.bestMove}>
           ★ Engine's move

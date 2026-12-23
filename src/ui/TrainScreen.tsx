@@ -260,7 +260,7 @@ export function TrainScreen({ onBack, onOpenGame }: Props) {
             )}
             {finished && (
               <button className="secondary small-btn" onClick={playLine}>
-                ▶ Play the line
+                ▶︎ Play the line
               </button>
             )}
             <button className="small-btn" onClick={() => setIndex((i) => (i + 1) % data.puzzles.length)}>

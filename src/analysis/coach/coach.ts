@@ -4,7 +4,7 @@ import type { Classification } from '../classify';
 import { gamePhase } from '../phase';
 import type { GameReview, MoveReview } from '../review';
 import { expectedPoints, type PositionEval } from '../score';
-import { fileOf, label, mobility, NAME, other, pieces, relRank, VALUE } from './board';
+import { fileOf, label, mobility, NAME, other, pieces, relRank, VALUE, targetsOf } from './board';
 import { pawnPurposes, type PawnId } from './pawns';
 import { TEST } from '../pass2';
 import { endgameIdea, type EndgameId } from './endgame';
@@ -119,8 +119,11 @@ export function coachMove(ply: Ply, before: PositionEval, after: PositionEval, f
   if (allowed && reply && (allowed.id === 'mate' || (allowed.gain >= 1 && swing >= 1 && playedGain <= -1)) && holds(ply.fenAfter, reply.pv[0]!, allowed, tests?.reply)) {
     notes.push(allowedNote(ply, allowed, reply.pv[0]!));
   }
-  // The likely story was material, and it fell apart: a softer reason would only be a second guess.
+  // The likely story was material, and it fell apart: most softer reasons would only be a second guess.
   if (failed && !notes.length) {
+    // Opening basics are plain facts about the board, so those can still be said.
+    const basics = planNotes(ply, best.move, best.after, before, after, first).filter((n) => OPENING_BASICS.includes(n.id));
+    if (basics.length) return basics;
     return [{ id: 'unclear', group: 'plan', text: `The engine prefers ${best.move.san}. I had an explanation, but it didn't hold up when I tested it, so play the better line and judge for yourself.`, squares: [best.move.to], sure: 'likely' }];
   }
   // The bigger story first: mates, then whichever side of the swing is larger.
@@ -153,6 +156,16 @@ function allowedNote(ply: Ply, t: Tactic, replyUci: string): Note {
 }
 
 /** No material at stake: say what the engine's move was for. */
+const OPENING_BASICS: NoteId[] = ['early-queen', 'develop', 'castle', 'same-piece'];
+
+/** The move empties the last square between king and rook on a side where castling is still allowed. */
+function clearsCastling(pre: Chess, post: Chess, best: Move): boolean {
+  const r = best.color === 'w' ? '1' : '8';
+  const rights = pre.getCastlingRights(best.color);
+  const empty = (ch: Chess, files: string) => [...files].every((c) => !ch.get(`${c}${r}` as Square));
+  return (rights.k && !empty(pre, 'fg') && empty(post, 'fg')) || (rights.q && !empty(pre, 'bcd') && empty(post, 'bcd'));
+}
+
 function planNotes(ply: Ply, best: Move, after: Chess, evalBefore: PositionEval, evalAfter: PositionEval, first?: PositionEval): Note[] {
   const reply = evalAfter.lines[0]?.pv[0];
   const me = ply.color;
@@ -193,6 +206,9 @@ function planNotes(ply: Ply, best: Move, after: Chess, evalBefore: PositionEval,
   const developed = (from.type === 'n' || from.type === 'b') && HOME[from.type][me].includes(ply.from);
   // What the played move did too can't be what it missed.
   const did = new Set(from.type === 'p' ? pawnPurposes(ply.fenBefore, ply.uci).map((x) => x.id) : []);
+  const home = undeveloped(pre, me);
+  const queenEarly = early && from.type === 'q' && !ply.captured && !pre.inCheck() && home.length >= 2;
+  const isNewPiece = (best.piece === 'n' || best.piece === 'b') && HOME[best.piece][me].includes(best.from);
   if (eg && (eg.id === 'trade-ahead' ? takenBack : phase === 'endgame')) {
     add(eg.id, eg.text, eg.squares);
   } else if (best.piece === 'p') {
@@ -203,6 +219,15 @@ function planNotes(ply: Ply, best: Move, after: Chess, evalBefore: PositionEval,
     }
   } else if (best.isKingsideCastle() || best.isQueensideCastle()) {
     add('castle', `${best.san} gets your king safe and brings a rook toward the middle.`);
+  } else if (queenEarly && isNewPiece) {
+    // Same job, better piece: say what both moves attack, and what only the better one does.
+    const hits = (ch: Chess, sq: string) => targetsOf(ch, sq as Square).map((p) => label(p));
+    const both = hits(after, best.to).find((t) => hits(played, ply.to).includes(t));
+    add(
+      'early-queen',
+      `${best.san} ${both ? `attacks the ${both} just like ${ply.san} does, but it also` : ''} brings out a new piece${clearsCastling(pre, after, best) ? ' and clears the way to castle' : ''}. ${ply.san} brings the queen out with ${home.length} knights and bishops still at home.`.replace('  ', ' '),
+      [best.to, ply.to],
+    );
   } else if (early && !developed && (best.piece === 'n' || best.piece === 'b') && HOME[best.piece][me].includes(best.from)) {
     add('develop', `${best.san} brings out a new piece. You had ${undeveloped(pre, me).length} knights and bishops still at home.`);
   } else if (best.piece === 'r' && !pieces(pre, me).some((p) => p.type === 'p' && fileOf(p.square) === fileOf(best.to)) && fileOf(best.from) !== fileOf(best.to)) {
