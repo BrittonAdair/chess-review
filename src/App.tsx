@@ -6,6 +6,7 @@ import { OpeningsScreen } from './ui/OpeningsScreen';
 import { ReviewScreen } from './ui/ReviewScreen';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { TrainScreen } from './ui/TrainScreen';
+import { UpdateBanner } from './ui/UpdateBanner';
 import { TrendsScreen } from './ui/TrendsScreen';
 import { forgetAiSettings } from './lib/prefs';
 
@@ -39,6 +40,7 @@ export function App() {
 
   return (
     <div className="app">
+      <UpdateBanner />
       {/* Import screen stays mounted so the loaded game list survives a round trip to a review. */}
       <div hidden={game !== null || training || openings || trends !== null}>
         <ImportScreen

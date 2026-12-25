@@ -3,7 +3,7 @@ import type { Arrow } from 'react-chessboard';
 import type { Classification } from '../analysis/classify';
 import { buildLine, type Line } from '../analysis/line';
 import { formatScore } from '../analysis/score';
-import { checkPly, coachGame, COACHED, yourChance } from '../analysis/coach/coach';
+import { checkPly, coachGame, COACHED, whatHappened, yourChance } from '../analysis/coach/coach';
 import { clockNote } from '../analysis/coach/clock';
 import { moveFactsShown } from '../analysis/coach/facts';
 import { gameStory } from '../analysis/coach/summary';
@@ -234,7 +234,7 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
     return {
       check,
       chance: myMove || !top ? undefined : yourChance(game, review, analysis.evals, deep.results, index, top.group),
-      extra: myMove && top ? [habitNote(habits, top.id, meta.id), clockNote(game, index)] : [],
+      extra: top ? [whatHappened(game, deep.results, index, top, myMove), ...(myMove ? [habitNote(habits, top.id, meta.id), clockNote(game, index)] : [])] : [],
     };
   }, [game, review, analysis.evals, deep.results, index, myMove, habits, meta.id]);
   /** What a move that wasn't costly does: plain facts first, then what a pawn move is for. */

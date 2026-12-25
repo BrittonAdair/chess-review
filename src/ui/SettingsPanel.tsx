@@ -1,3 +1,4 @@
+import { BUILD } from './UpdateBanner';
 import { useEffect, useState } from 'react';
 import { DEFAULT_MY_LICHESS, DEFAULT_MY_USERNAME, loadPref, PREF_MY_LICHESS, PREF_MY_USERNAME, savePref } from '../lib/prefs';
 
@@ -49,6 +50,10 @@ export function SettingsPanel({ onClose }: Props) {
             <input type="text" value={li} spellCheck={false} autoCapitalize="none" onChange={(e) => setLi(e.target.value)} />
           </label>
           <p className="muted small">Both load when the app opens. Clear a box to leave that site out. Only your own moves count in Train and Trends.</p>
+        </section>
+        <section className="settings-section">
+          <h3>Version</h3>
+          <p className="muted small">{new Date(BUILD).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</p>
         </section>
       </div>
     </div>

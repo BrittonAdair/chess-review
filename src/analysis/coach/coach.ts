@@ -9,6 +9,7 @@ import { pawnPurposes, type PawnId } from './pawns';
 import { TEST } from '../pass2';
 import { endgameIdea, type EndgameId } from './endgame';
 import { joinsAttack, weakensKing } from './king';
+import { spoilsRecapture } from './recapture';
 import { givesOutpost, isOutpost, newWeakness, shutsIn } from './structure';
 import { flipVoice } from './voice';
 import { findTactic, lineGain, type Tactic, type TacticId, pinsToKing } from './tactics';
@@ -37,6 +38,7 @@ export type NoteId =
   | 'gave-outpost'
   | 'shut-in'
   | 'stalemate'
+  | 'bad-recapture'
   | 'unclear';
 
 export type Group = 'missed' | 'allowed' | 'pawn' | 'plan';
@@ -195,6 +197,11 @@ function planNotes(ply: Ply, best: Move, after: Chess, evalBefore: PositionEval,
   const p2 = !p1 && !doubt ? pinsToKing(pre, after, me) : null;
   if (p2) add('missed-pin', `${best.san} pins their ${label(p2.piece)} to the king.`, [p2.by.square, p2.piece.square], 'missed');
   if (p1 || p2) return out;
+  const spoiled = reply ? spoilsRecapture(ply, reply, best, after) : null;
+  if (spoiled) {
+    add('bad-recapture', spoiled.text, spoiled.squares, 'allowed');
+    return out;
+  }
 
   if (doubt) {
     faults();
@@ -367,6 +374,23 @@ export function checkPly(game: ParsedGame, review: GameReview | undefined, evals
   if (before.lines[0]!.pv[0] === ply.uci || (!lostMate && expectedPoints(was, ply.color) - expectedPoints(now, ply.color) < STILL_COSTLY)) return { status: 'cleared', notes: [] };
   const notes = coachMove(ply, before, after, evals[n - 1], tests);
   return { status: 'notes', notes: mine ? notes : notes.map((x) => ({ ...x, text: flipVoice(x.text) })) };
+}
+
+/**
+ * What the game itself shows about a note: the pawns really did get doubled, or the reply the coach
+ * warns about really was played (or missed). Null when the game says nothing about it.
+ */
+export function whatHappened(game: ParsedGame, deep: Deep, n: number, note: Note, mine: boolean): string | null {
+  const next = game.plies[n];
+  const reply = deep[n]?.lines[0]?.pv[0];
+  if (note.group !== 'allowed' || !next || !reply) return null;
+  if (note.id === 'bad-recapture') {
+    const back = game.plies[n + 1];
+    if (next.uci !== reply) return null;
+    return back?.captured && back.to === next.to ? `That's what happened: ${next.san}, then ${back.san}.` : null;
+  }
+  if (!mine) return null; // yourChance already says what you did with it
+  return next.uci === reply ? `They found it and played ${next.san}.` : `They missed it and played ${next.san} instead.`;
 }
 
 /** After the opponent's costly move: where the chance came from, and what you did with it. */

@@ -1841,3 +1841,15 @@ button.danger {
     font-size: 0.82rem;
   }
 }
+
+.update-banner {
+  position: fixed;
+  z-index: 50;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  max-width: 420px;
+  margin: 0 auto;
+  min-height: 48px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 35%);
+}

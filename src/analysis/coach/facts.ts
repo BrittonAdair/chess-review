@@ -2,6 +2,7 @@ import { Chess, type Color, type Square } from 'chess.js';
 import type { Ply } from '../../game/types';
 import { fileOf, label, NAME, other, pieces, VALUE, withTurn, xrays, type Piece } from './board';
 import { gamePhase } from '../phase';
+import { pawnOnlyRecapture } from './recapture';
 import { trade } from './tactics';
 
 /**
@@ -18,6 +19,8 @@ function atRisk(ch: Chess, sq: string, by: Color): number | null {
   const b = withTurn(ch, by);
   return b && b.get(sq as Square) ? trade(new Chess(b.fen()), sq) : null;
 }
+
+const asMove = (pre: Chess, ply: Ply) => new Chess(pre.fen()).move({ from: ply.from, to: ply.to, promotion: ply.promotion });
 
 /** Pieces pinned to `c`'s own king. */
 const pinned = (ch: Chess, c: Color): Piece[] => xrays(ch, other(c)).filter((r) => r.back.type === 'k' && r.front.type !== 'p').map((r) => r.front);
@@ -53,6 +56,7 @@ export function moveFactsShown(ply: Ply, prev: Ply | undefined, max = 2): Fact[]
     if (prev?.captured && prev.to === ply.to) add('recapture', `takes back on ${ply.to}`);
     else if (back <= 0) add('free', `takes an undefended ${what}`);
     else if (v - back >= 1) add('wins', `wins material: your ${NAME[type]} for their ${what}`);
+    else if (v === back && pawnOnlyRecapture(post, asMove(pre, ply))) add('doubles', `leaves only a pawn to take back on ${ply.to}, which doubles their pawns`);
     else if (v === back) add('even', `trades evenly on ${ply.to}`);
   }
 

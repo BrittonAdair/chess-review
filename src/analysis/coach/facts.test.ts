@@ -1,10 +1,13 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { metaFromPastedText, parseGame } from '../../game/parse';
-import type { ParsedGame } from '../../game/types';
+import type { ParsedGame, Ply } from '../../game/types';
 import type { GameReview, MoveReview } from '../review';
 import { dropOldSkips } from '../pass2';
+import { whatHappened } from './coach';
 import { moveFactsShown } from './facts';
+import { spoilsRecapture } from './recapture';
+import { flipVoice } from './voice';
 import { gameStory } from './summary';
 import { pinsToKing } from './tactics';
 
@@ -18,6 +21,7 @@ const at = (n: number, black = true) => {
 describe('what a move does', () => {
   it('says only what is visible, from my Dec 25 game', () => {
     expect(at(20)).toEqual(['stops Qg7#']);
+    expect(at(9)).toEqual(['leaves only a pawn to take back on f3, which doubles their pawns']);
     expect(at(16)).toContain('takes an undefended bishop');
     expect(at(12)).toContain('takes back on h6');
     expect(at(30)).toContain('moves your knight out of danger');
@@ -64,4 +68,36 @@ describe('the story of a game', () => {
 it('forgets "nothing to test" decided under older rules', () => {
   const line = { fen: 'x', depth: 18, lines: [{ score: { kind: 'cp' as const, cp: 0 }, pv: [] }] };
   expect(Object.keys(dropOldSkips({ 2: line, 2.25: { fen: 'x', depth: 0, lines: [] } }))).toEqual(['2']);
+});
+
+describe('9. Be2: pinning your own defender', () => {
+  const fen = 'rn1qr1k1/ppp2ppp/3b1n2/3p2B1/3P2b1/3B1N1P/PPP2PP1/RN1QK2R w KQ - 1 9';
+  const mk = (san: string) => {
+    const c = new Chess(fen);
+    const m = c.move(san);
+    return { m, c, ply: { ply: 17, moveNumber: 9, color: 'w', san, from: m.from, to: m.to, uci: m.lan, fenBefore: fen, fenAfter: c.fen() } as Ply };
+  };
+  it('explains why the bishop on e2 only looks like a guard', () => {
+    const best = mk('Be3');
+    const r = spoilsRecapture(mk('Be2').ply, 'g4f3', best.m, best.c)!;
+    expect(r.text).toBe("After Bxf3, your bishop on e2 can't take back, because it's pinned to the king. You'd have to use the pawn on g2, which doubles your pawns. After Be3, the queen could take back instead.");
+    expect(flipVoice(r.text)).toContain("their bishop on e2 can't take back");
+    expect(flipVoice(r.text)).toContain("They'd have to use the pawn on g2, which doubles their pawns");
+  });
+  it('stays quiet when a piece can take back', () => {
+    const best = mk('Be3');
+    expect(spoilsRecapture(best.ply, 'g4f3', best.m, best.c)).toBeNull();
+  });
+});
+
+describe('what the game shows', () => {
+  const note = (id: 'bad-recapture' | 'allowed-fork') => ({ id, group: 'allowed' as const, text: '', squares: [], sure: 'proved' as const });
+  const d = (n: number, uci: string) => ({ [n]: { fen: '', depth: 18, lines: [{ score: { kind: 'cp' as const, cp: 0 }, pv: [uci] }] } });
+  it('says the pawns really were doubled', () => {
+    expect(whatHappened(game, d(17, 'g4f3'), 17, note('bad-recapture'), false)).toBe("That's what happened: Bxf3, then gxf3.");
+  });
+  it('says whether they found the punishment', () => {
+    expect(whatHappened(game, d(18, 'g2f3'), 18, note('allowed-fork'), true)).toBe('They found it and played gxf3.');
+    expect(whatHappened(game, d(18, 'e2f3'), 18, note('allowed-fork'), true)).toBe('They missed it and played gxf3 instead.');
+  });
 });
