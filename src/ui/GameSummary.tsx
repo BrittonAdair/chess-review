@@ -1,5 +1,6 @@
 import type { Classification } from '../analysis/classify';
 import { CLASSIFICATIONS, type GameReview } from '../analysis/review';
+import { gameRating } from '../analysis/gameRating';
 import type { TimeStats } from '../analysis/timeStats';
 import { formatSpent } from '../game/clock';
 import type { GameMeta } from '../game/types';
@@ -18,10 +19,14 @@ const fmtAcc = (a: number | undefined) => (a === undefined ? '–' : a.toFixed(1
 export function GameSummary({ meta, review, time }: Props) {
   const mine = meta.myColor === 'white' ? 'w' : 'b';
   const cols = [
-    { side: 'w' as const, name: meta.white.name },
-    { side: 'b' as const, name: meta.black.name },
+    { side: 'w' as const, name: meta.white.name, player: meta.white },
+    { side: 'b' as const, name: meta.black.name, player: meta.black },
   ];
   const rows = CLASSIFICATIONS.filter((c: Classification) => review.counts.w[c] + review.counts.b[c] > 0 || isCore(c));
+
+  const elo = cols.map(({ side, player }) =>
+    review.complete ? gameRating(review.accuracy[side], player, review.moves.filter((_, i) => (i % 2 === 0) === (side === 'w')).length, meta.source) : undefined,
+  );
 
   return (
     <details className="summary" open>
@@ -31,7 +36,7 @@ export function GameSummary({ meta, review, time }: Props) {
       </summary>
 
       <div className="acc-row">
-        {cols.map(({ side, name }) => (
+        {cols.map(({ side, name }, i) => (
           <div key={side} className={`acc ${side === mine ? 'mine' : ''}`}>
             <span className="acc-name">
               <span className={`color-dot ${side === 'w' ? 'white' : 'black'}`} />
@@ -39,6 +44,11 @@ export function GameSummary({ meta, review, time }: Props) {
             </span>
             <span className="acc-value">{fmtAcc(review.accuracy[side])}</span>
             <span className="muted small">accuracy</span>
+            {elo[i] !== undefined && (
+              <span className="small" title="A rough guess from this one game">
+                Est. Elo <strong>{elo[i]}</strong>
+              </span>
+            )}
           </div>
         ))}
       </div>
