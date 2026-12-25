@@ -4,7 +4,7 @@ import type { Classification } from '../classify';
 import { gamePhase } from '../phase';
 import type { GameReview, MoveReview } from '../review';
 import { expectedPoints, type PositionEval } from '../score';
-import { fileOf, label, mobility, NAME, other, pieces, relRank, VALUE, targetsOf } from './board';
+import { balance, fileOf, label, mobility, NAME, other, pieces, relRank, VALUE, targetsOf } from './board';
 import { pawnPurposes, type PawnId } from './pawns';
 import { TEST } from '../pass2';
 import { endgameIdea, type EndgameId } from './endgame';
@@ -120,6 +120,10 @@ export function coachMove(ply: Ply, before: PositionEval, after: PositionEval, f
   const allowed = reply?.pv.length ? findTactic(ply.fenAfter, reply.pv, reply.score) : null;
   if (allowed && reply && (allowed.id === 'mate' || (allowed.gain >= 1 && swing >= 1 && playedGain <= -1)) && holds(ply.fenAfter, reply.pv[0]!, allowed, tests?.reply)) {
     notes.push(allowedNote(ply, allowed, reply.pv[0]!));
+  }
+  // Taking a pawn with a piece that just gets taken is worth saying even if the better move was losing something too.
+  if (!notes.length && ply.captured && allowed && reply && reply.pv[0]!.slice(2, 4) === ply.to && playedGain <= -2 && reply.pv[1]?.slice(2, 4) !== ply.to && VALUE[ply.captured as 'p'] - VALUE[new Chess(ply.fenAfter).get(ply.to as Square)!.type] <= -2) {
+    notes.push(allowedNote(ply, { ...allowed, setup: undefined, pinned: undefined, id: allowed.id === 'mate' ? 'exchange' : allowed.id }, reply.pv[0]!));
   }
   // The likely story was material, and it fell apart: most softer reasons would only be a second guess.
   if (failed && !notes.length) {
@@ -272,6 +276,11 @@ function planNotes(ply: Ply, best: Move, after: Chess, evalBefore: PositionEval,
     const now = mobility(after, best.to);
     if (now >= was + 4) add('activity', `${best.san} gives your ${NAME[best.piece]} more to do: ${now} squares instead of ${was}.`);
   }
+  if (!out.length) {
+    const offer = offersTrade(pre, after, best, pick.pv);
+    const ahead = balance(pre, me) >= 1;
+    if (offer && expectedPoints(pick.score, me) >= 0.5) add(ahead ? 'trade-ahead' : 'trade', `${best.san} offers to trade ${offer.what} on ${offer.on}${ahead ? " while you're ahead, which makes the win simpler" : ''}.`, [best.to, offer.on]);
+  }
   if (!out.length) add('unclear', `The engine prefers ${best.san}, but it doesn't fit a pattern I know. Play the better line to see why.`);
   return out.slice(0, 2);
 
@@ -304,6 +313,25 @@ function planNotes(ply: Ply, best: Move, after: Chess, evalBefore: PositionEval,
     const r = reply ? tryMove(ply.fenAfter, reply) : null;
     if (r && givesOutpost(pre, r.after, ply, r.move)) add('gave-outpost', `${ply.san} gives up control of ${r.move.to}: their knight can land there and no pawn of yours can chase it.`, [r.move.to]);
   }
+}
+
+/** The move newly attacks a guarded piece worth the same as the attacker, and the engine's line goes on to trade them. */
+function offersTrade(pre: Chess, post: Chess, best: Move, pv: string[]): { what: string; on: string } | null {
+  if (best.captured) return null;
+  const ch = new Chess(post.fen());
+  for (let i = 1; i < Math.min(pv.length - 1, 6); i++) {
+    let m: Move;
+    try {
+      m = ch.move({ from: pv[i]!.slice(0, 2), to: pv[i]!.slice(2, 4), promotion: pv[i]![4] });
+    } catch {
+      return null;
+    }
+    if (m.color !== best.color || !m.captured || m.captured === 'p' || VALUE[m.captured] !== VALUE[m.piece] || pv[i + 1]!.slice(2, 4) !== m.to) continue;
+    const there = pre.get(m.to as Square);
+    const fresh = post.attackers(m.to as Square, best.color).includes(best.to) && !pre.attackers(m.to as Square, best.color).includes(best.from);
+    if (there?.color === other(best.color) && there.type === m.captured && fresh) return { what: m.captured === m.piece ? `${NAME[m.piece]}s` : `a ${NAME[m.piece]} for a ${NAME[m.captured]}`, on: m.to };
+  }
+  return null;
 }
 
 /** The position after up to `n` moves of a line, or null if it has none. */

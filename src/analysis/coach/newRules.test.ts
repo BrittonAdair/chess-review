@@ -178,3 +178,22 @@ describe('checking itself', () => {
     expect(notes[0]!.text).toMatch(/didn't hold up/);
   });
 });
+
+describe('my game against chuntarostyle808', () => {
+  const at = (fen: string, v: number, uci: string): PositionEval => ({ fen, depth: 20, lines: [{ score: cp(v), pv: uci.split(' ') }] });
+  const ply = (fen: string, san: string, n: number): Ply => {
+    const { post, m } = step(fen, san);
+    return { ply: n, moveNumber: Math.ceil(n / 2), color: m.color, san, from: m.from, to: m.to, uci: m.lan, captured: m.captured, fenBefore: fen, fenAfter: post.fen() } as Ply;
+  };
+  it('12...Re8: the better move offers a trade while ahead', () => {
+    const p = ply('rn1q1rk1/pp3pbp/5np1/2p1N3/3p4/2PB3P/PP2QPP1/R1B1K2R b KQ - 0 12', 'Re8', 24);
+    const [n] = coachMove(p, at(p.fenBefore, -414, 'f6d7 c3d4 c5d4 f2f4 d7e5 f4e5 b8c6 c1f4 f8e8 e1g1'), at(p.fenAfter, -253, 'e1g1 d8d6 f2f4 b8c6 d3c4 e8e7 e2f3 d4c3 b2c3 c6e5'));
+    expect(n?.id).toBe('trade-ahead');
+    expect(n?.text).toBe("Nfd7 offers to trade knights on e5 while you're ahead, which makes the win simpler.");
+  });
+  it('17. Bxg6: a bishop given up for a pawn, even though a knight was already in trouble', () => {
+    const p = ply('r2qr1k1/pp1n2bp/5pp1/2p1N3/1nPp1P2/7P/PP2Q1P1/RBB2RK1 w - - 0 17', 'Bxg6', 33);
+    const [n] = coachMove(p, at(p.fenBefore, -429, 'a2a3 b4a6 b1e4 f6e5 f4f5 d4d3 e2d3 d7f6 d3d8 a8d8'), at(p.fenAfter, -705, 'h7g6 a2a3 b4c6 e5c6 e8e2 c6d8 a8d8 f1f2 e2e4 f4f5'));
+    expect(n?.text).toBe('You take the pawn on g6, but the bishop that took it is lost.');
+  });
+});
