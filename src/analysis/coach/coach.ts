@@ -11,7 +11,7 @@ import { endgameIdea, type EndgameId } from './endgame';
 import { joinsAttack, weakensKing } from './king';
 import { givesOutpost, isOutpost, newWeakness, shutsIn } from './structure';
 import { flipVoice } from './voice';
-import { findTactic, lineGain, type Tactic, type TacticId } from './tactics';
+import { findTactic, lineGain, type Tactic, type TacticId, pinsToKing } from './tactics';
 
 export type NoteId =
   | `missed-${TacticId}`
@@ -113,7 +113,7 @@ export function coachMove(ply: Ply, before: PositionEval, after: PositionEval, f
 
   const missed = findTactic(ply.fenBefore, line.pv, line.score);
   if (missed && (missed.id === 'mate' || (missed.gain >= 1 && swing >= 1)) && holds(ply.fenBefore, line.pv[0]!, missed, tests?.best)) {
-    notes.push({ id: `missed-${missed.id}`, group: 'missed', text: `${missed.setup ? `${missed.setup} sets it up: ` : ''}${missed.text}.`, squares: missed.squares, sure: 'proved' });
+    notes.push({ id: missed.pinned ? 'missed-pin' : `missed-${missed.id}`, group: 'missed', text: `${missed.pinned ? `${missed.setup} pins their ${label(missed.pinned)} to the king. Then ` : missed.setup ? `${missed.setup} sets it up: ` : ''}${missed.text}.`, squares: missed.squares, sure: 'proved' });
   }
   const allowed = reply?.pv.length ? findTactic(ply.fenAfter, reply.pv, reply.score) : null;
   if (allowed && reply && (allowed.id === 'mate' || (allowed.gain >= 1 && swing >= 1 && playedGain <= -1)) && holds(ply.fenAfter, reply.pv[0]!, allowed, tests?.reply)) {
@@ -137,6 +137,9 @@ export function coachMove(ply: Ply, before: PositionEval, after: PositionEval, f
 }
 
 function allowedNote(ply: Ply, t: Tactic, replyUci: string): Note {
+  if (t.pinned) {
+    return { id: 'allowed-pin', group: 'allowed', text: `This lets them play ${t.setup}, which pins your ${label(t.pinned)} to the king. Then ${t.text}.`, squares: [t.pinned.square, ...t.squares], sure: 'proved' };
+  }
   // I took something and lost more in return on the same square.
   if (ply.captured && !t.setup && replyUci.slice(2, 4) === ply.to && t.id !== 'mate') {
     const mine = new Chess(ply.fenAfter).get(ply.to as Square)!;
@@ -184,6 +187,14 @@ function planNotes(ply: Ply, best: Move, after: Chess, evalBefore: PositionEval,
   const near = evalBefore.lines.filter((l) => expectedPoints(pick.score, me) - expectedPoints(l.score, me) < 0.015 && l.pv[0] !== ply.uci);
   const switched = first?.lines[0]?.pv[0] !== undefined && first.lines[0].pv[0] !== pick.pv[0];
   const doubt = switched || near.length >= 3;
+
+  // A pin to the king is plain to see, even when what it wins only comes later.
+  const theirPin = reply ? tryMove(ply.fenAfter, reply) : null;
+  const p1 = theirPin && expectedPoints(pick.score, me) - expectedPoints(evalAfter.lines[0]!.score, me) >= 0.1 ? pinsToKing(played, theirPin.after, other(me)) : null;
+  if (p1) add('allowed-pin', `This lets them play ${theirPin!.move.san}, which pins your ${label(p1.piece)} to the king.`, [p1.by.square, p1.piece.square], 'allowed');
+  const p2 = !p1 && !doubt ? pinsToKing(pre, after, me) : null;
+  if (p2) add('missed-pin', `${best.san} pins their ${label(p2.piece)} to the king.`, [p2.by.square, p2.piece.square], 'missed');
+  if (p1 || p2) return out;
 
   if (doubt) {
     faults();

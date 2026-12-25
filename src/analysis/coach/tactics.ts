@@ -6,6 +6,8 @@ import { balance, isDefended, label, list, NAME, other, targetsOf, VALUE, xrays,
 export type TacticId = 'mate' | 'free-piece' | 'fork' | 'pin' | 'skewer' | 'discovered' | 'trapped' | 'defender' | 'exchange' | 'combo';
 
 export interface Tactic {
+  /** When the first move pins a piece to the king and the win comes later: the piece it pins. */
+  pinned?: Piece;
   id: TacticId;
   /** Material won by the end of the line, in pawns (0 for a mate). */
   gain: number;
@@ -48,7 +50,8 @@ function pendingGain(steps: Step[], n: number): number {
   return Math.max(0, ...[...squares].map((sq) => trade(ch, sq)));
 }
 
-function trade(ch: Chess, sq: string): number {
+/** What the side to move gains by capturing on `sq`, cheapest piece first, stopping when it stops paying. */
+export function trade(ch: Chess, sq: string): number {
   const m = ch
     .moves({ verbose: true })
     .filter((x) => x.to === sq && x.captured)
@@ -73,7 +76,11 @@ export function lineGain(fen: string, pv: string[]): number {
   const start = balance(steps[0]!.before, me);
   if (even === 0) return balance(steps[0]!.after, me) - start;
   const at = (n: number) => balance(steps[n - 1]!.after, me) - start + pendingGain(steps, n);
-  return even >= 6 ? Math.min(at(even), at(even - 2)) : at(even);
+  if (even < 6) return at(even);
+  const end = Math.min(at(even), at(even - 2));
+  // A win that shows by the sixth half-move and holds for two more counts, even if the line then
+  // stops in the middle of something else.
+  return even > 6 ? Math.max(end, Math.min(at(4), at(6))) : end;
 }
 
 /**
@@ -93,12 +100,12 @@ export function findTactic(fen: string, pv: string[], score?: Score): Tactic | n
   if (gain < 1) return null;
   for (let i = 0; i < Math.min(steps.length, 5); i += 2) {
     const t = patternAt(steps, i, me);
-    if (t) return { ...t, gain, ...(i > 0 ? { setup: first.move.san } : {}) };
+    if (t) return { ...t, gain, ...(i > 0 ? { setup: first.move.san, pinned: pinsToKing(first.before, first.after, me)?.piece } : {}) };
     // Simplest story: after the first move, a pawn that isn't defended well enough just gets taken.
     const s = steps[i]!;
     const prev = steps[i - 1]?.move;
     if (i > 0 && s.move.captured === 'p' && !(prev?.captured && prev.to === s.move.to) && trade(new Chess(s.after.fen()), s.move.to) <= 0)
-      return { id: 'exchange', gain, setup: first.move.san, text: `${s.move.san} wins the pawn on ${s.move.to}`, squares: [s.move.to] };
+      return { id: 'exchange', gain, setup: first.move.san, pinned: pinsToKing(first.before, first.after, me)?.piece, text: `${s.move.san} wins the pawn on ${s.move.to}`, squares: [s.move.to] };
   }
   // A straight win on one square: count only the captures made there.
   if (first.move.captured) {
@@ -122,7 +129,16 @@ function patternAt(steps: Step[], i: number, me: Color): Omit<Tactic, 'gain'> | 
   const { move, before, after } = steps[i]!;
   const them = other(me);
   const later = steps.slice(i + 1).filter((s) => s.move.color === me && s.move.captured);
-  const taken = (sq: string) => later.some((s) => s.move.to === sq);
+  // Follow a piece as it runs: a pinned knight that steps away and is taken there was still caught.
+  const taken = (sq: string) => {
+    let at = sq;
+    for (const s of steps.slice(i + 1)) {
+      if (s.move.color === me) {
+        if (s.move.to === at) return true;
+      } else if (s.move.from === at) at = s.move.to;
+    }
+    return false;
+  };
 
   // Taking back in a trade isn't winning a free piece.
   const prev = steps[i - 1]?.move;
@@ -177,6 +193,16 @@ function patternAt(steps: Step[], i: number, me: Color): Omit<Tactic, 'gain'> | 
     if (p) return { id: 'trapped', text: `${move.san} traps the ${label(p)}`, squares: [move.to, p.square] };
   }
   return null;
+}
+
+/**
+ * A pin to the king that `move` makes, whether or not it wins material: the pinned piece isn't a
+ * pawn, and the pinning piece can't just be taken.
+ */
+export function pinsToKing(before: Chess, after: Chess, me: Color): { by: Piece; piece: Piece } | null {
+  const had = new Set(xrays(before, me).filter((r) => r.back.type === 'k').map((r) => r.front.square));
+  const r = xrays(after, me).find((x) => x.back.type === 'k' && x.front.type !== 'p' && !had.has(x.front.square) && trade(new Chess(after.fen()), x.slider.square) <= 0);
+  return r ? { by: r.slider, piece: r.front } : null;
 }
 
 const targetsAll = (ch: Chess, them: Color): Piece[] =>

@@ -19,6 +19,14 @@ export const CHECK_DEPTH = 18;
  */
 export const TEST = 0.25;
 
+/** Raise this when what counts as a claim changes, so "nothing to test here" is decided again. */
+const CLAIM_RULES = 2;
+
+/** Saved results without the skips decided under older rules. */
+export function dropOldSkips(saved: Record<number, PositionEval>): Record<number, PositionEval> {
+  return Object.fromEntries(Object.entries(saved).filter(([, r]) => r.lines.length > 0 || r.depth === -CLAIM_RULES));
+}
+
 const FLAGGED: Classification[] = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 
 /**
@@ -83,7 +91,7 @@ export async function runPass2(
       const line = results[at]?.lines[0];
       // Nothing to disprove unless the line claims a mate or a win of material.
       if (line?.pv[0] && (line.score.kind === 'mate' || lineGain(fen, line.pv) >= 1)) fen = afterMove(fen, line.pv[0]);
-      else over = { fen, depth: 0, lines: [] };
+      else over = { fen, depth: -CLAIM_RULES, lines: [] };
     }
     if (!fen) continue;
     over ??= terminalEval(fen);

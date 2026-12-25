@@ -1,3 +1,4 @@
+import { dropOldSkips } from '../analysis/pass2';
 import { createStore, get, getMany, keys, set, type UseStore } from 'idb-keyval';
 import type { PositionEval } from '../analysis/score';
 import type { GameMeta } from '../game/types';
@@ -65,7 +66,7 @@ const deepKey = (gameId: string) => `deep:${gameId}`;
 export async function loadDeep(gameId: string): Promise<Record<number, PositionEval>> {
   try {
     const rec = await get<CachedDeep>(deepKey(gameId), db());
-    return rec && rec.version === CACHE_VERSION ? rec.results : {};
+    return rec && rec.version === CACHE_VERSION ? dropOldSkips(rec.results) : {};
   } catch {
     return {};
   }
@@ -88,7 +89,7 @@ export async function listAnalyses(): Promise<{ analysis: CachedAnalysis; deep: 
     const deeps = await getMany<CachedDeep>(ids.map(deepKey), db());
     return analyses.flatMap((a, i) =>
       a && a.version === CACHE_VERSION
-        ? [{ analysis: a, deep: deeps[i]?.version === CACHE_VERSION ? deeps[i]!.results : {} }]
+        ? [{ analysis: a, deep: deeps[i]?.version === CACHE_VERSION ? dropOldSkips(deeps[i]!.results) : {} }]
         : [],
     );
   } catch {

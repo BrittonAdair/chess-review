@@ -5,6 +5,8 @@ import { buildLine, type Line } from '../analysis/line';
 import { formatScore } from '../analysis/score';
 import { checkPly, coachGame, COACHED, yourChance } from '../analysis/coach/coach';
 import { clockNote } from '../analysis/coach/clock';
+import { moveFactsShown } from '../analysis/coach/facts';
+import { gameStory } from '../analysis/coach/summary';
 import { habitNote } from '../analysis/coach/habits';
 import { pawnPurposes } from '../analysis/coach/pawns';
 import { flipVoice } from '../analysis/coach/voice';
@@ -235,10 +237,13 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
       extra: myMove && top ? [habitNote(habits, top.id, meta.id), clockNote(game, index)] : [],
     };
   }, [game, review, analysis.evals, deep.results, index, myMove, habits, meta.id]);
-  const pawnIdeas = useMemo(
-    () => (lastMove && moveReview && !COACHED.includes(moveReview.label) ? pawnPurposes(lastMove.fenBefore, lastMove.uci) : []),
-    [lastMove, moveReview],
-  );
+  /** What a move that wasn't costly does: plain facts first, then what a pawn move is for. */
+  const pawnIdeas = useMemo(() => {
+    if (!lastMove || !moveReview || COACHED.includes(moveReview.label)) return [];
+    const facts = moveFactsShown(lastMove, plies[index - 2]);
+    return [...facts, ...(facts.length ? [] : pawnPurposes(lastMove.fenBefore, lastMove.uci))].slice(0, 2);
+  }, [lastMove, moveReview, plies, index]);
+  const story = useMemo(() => (review && analysis.status === 'done' ? gameStory(game, review, mySide) : []), [game, review, analysis.status, mySide]);
 
   // Clocks at the game position shown (frozen while exploring or playing a line).
   const clockIndex = explore ? explore.baseIndex : index;
@@ -336,6 +341,12 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
           {explore && !playback && <p className="muted small">You're off the game's path. Go back to the game to see the coach.</p>}
           {review && analysis.status === 'done' && plies.length > 0 && (
             <div className="coach-summary">
+              {story.length > 0 && !explore && (index === 0 || index === plies.length) && (
+                <>
+                  <h3>The story of this game</h3>
+                  <p className="small">{story.join(' ')}</p>
+                </>
+              )}
               <h3>Your costly moves</h3>
               {!coached.length && <p className="muted small">The engine didn't find a costly move from you in this game.</p>}
               <CoachList
