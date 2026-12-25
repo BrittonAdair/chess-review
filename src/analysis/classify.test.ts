@@ -39,8 +39,8 @@ describe('point-loss table', () => {
     [-50, 'okay'], //       loss ≈ 0.044
     [-100, 'inaccuracy'], // loss ≈ 0.087
     [-200, 'mistake'], //   loss ≈ 0.168
-    [-300, 'mistake'], //   loss ≈ 0.241
-    [-350, 'blunder'], //   loss ≈ 0.273
+    [-220, 'mistake'], //   loss ≈ 0.236, the lead stretched to 293
+    [-300, 'blunder'], //   loss ≈ 0.319, stretched to 435
   ] as const)('0.00 -> %i cp is %s for White', (after, expected) => {
     expect(label({}, { best: cp(0), after: cp(after) })).toBe(expected);
   });
@@ -65,8 +65,19 @@ describe('point-loss table', () => {
   it('reports point loss and EP from the mover perspective', () => {
     const r = classifyMove(facts({ mover: 'b' }), { best: cp(0), after: cp(200) });
     expect(r.epBefore).toBeCloseTo(0.5, 10);
-    expect(r.epAfter).toBeCloseTo(0.331812, 5);
-    expect(r.pointLoss).toBeCloseTo(0.168188, 5);
+    expect(r.epAfter).toBeCloseTo(0.287, 3);
+    expect(r.pointLoss).toBeCloseTo(0.213, 3);
+  });
+});
+
+describe('big leads', () => {
+  // From my game against affanlnwza: Chess.com called all of these fine.
+  it('a small slip while winning big is not an error', () => {
+    expect(label({ mover: 'b' }, { best: cp(-692), after: cp(-507) })).toBe('okay');
+    expect(label({}, { best: cp(-460), after: cp(-614) })).toBe('okay');
+  });
+  it('throwing the lead away still is', () => {
+    expect(label({ mover: 'b' }, { best: cp(-622), after: cp(-57) })).toBe('blunder');
   });
 });
 

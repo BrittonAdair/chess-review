@@ -49,6 +49,20 @@ export interface ClassifiedMove {
 }
 
 /**
+ * Win chance used for move ratings. Chess.com's evals grow faster than Stockfish's once a side is
+ * clearly ahead (about 9 where ours says 6), so a slip while winning big costs less there. Leads are
+ * stretched up to 1.75x by 5 pawns. Checked move by move on 4 of my games (273 moves): agreement on
+ * fine-or-problem went from 248 to 255, and on the exact rating from 163 to 180, and no game got worse.
+ */
+const STRETCH = { extra: 0.75, full: 500 };
+
+export function ratingPoints(score: Score, side: Side): number {
+  if (score.kind === 'mate') return expectedPoints(score, side);
+  const cp = score.cp * (1 + STRETCH.extra * Math.min(1, Math.abs(score.cp) / STRETCH.full));
+  return expectedPoints({ kind: 'cp', cp }, side);
+}
+
+/**
  * Point-loss thresholds (upper bounds, exclusive). Chess.com's published ones, except the blunder
  * line: they say 0.20, but on 13 of my reviewed games that called far more moves blunders than
  * they did. 0.25 (with the rules below) gives 26 to their 27, and matches their labels as often.
@@ -103,8 +117,8 @@ function isLosing(score: Score, side: Side): boolean {
  */
 export function classifyMove(facts: MoveFacts, evals: MoveEvals): ClassifiedMove {
   const { mover } = facts;
-  const epBefore = expectedPoints(evals.best, mover);
-  const epAfter = expectedPoints(evals.after, mover);
+  const epBefore = ratingPoints(evals.best, mover);
+  const epAfter = ratingPoints(evals.after, mover);
   const pointLoss = Math.max(0, epBefore - epAfter);
   const result = (label: Classification): ClassifiedMove => ({ label, pointLoss, epBefore, epAfter });
 
@@ -156,7 +170,9 @@ function gradeWithMateRules(mover: Side, evals: MoveEvals, pointLoss: number): C
 
   // Walked into a forced mate from a non-mate position. If the game was already lost, that changes
   // little, so the point loss decides instead.
-  if (!before && after && !after.winning && expectedPoints(evals.best, mover) >= ALREADY_LOST) {
+  if (!before && after && !after.winning) {
+    const was = expectedPoints(evals.best, mover); // unstretched: a mate is worse than any stretched lead says
+    if (was < ALREADY_LOST) return gradeByPointLoss(was);
     if (after.moves <= 2) return 'blunder';
     if (after.moves <= 5) return 'mistake';
     return 'inaccuracy';
@@ -172,7 +188,7 @@ function gradeWithMateRules(mover: Side, evals: MoveEvals, pointLoss: number): C
 export function isCritical(facts: MoveFacts, evals: MoveEvals): boolean {
   const { mover } = facts;
   if (!evals.second) return false;
-  const gap = expectedPoints(evals.best, mover) - expectedPoints(evals.second, mover);
+  const gap = ratingPoints(evals.best, mover) - ratingPoints(evals.second, mover);
   if (gap < CRITICAL_MIN_GAP) return false;
 
   return !isDisqualified(facts, evals);

@@ -76,7 +76,7 @@ describe('Brilliant in the classifier', () => {
 
   it('needs a real sacrifice and a best move', () => {
     expect(classifyMove(facts({ isSacrifice: false }), { best: cp(150), after: cp(150) }).label).toBe('best');
-    expect(classifyMove(facts({ isEngineTop: false }), { best: cp(150), after: cp(40) }).label).toBe('inaccuracy');
+    expect(classifyMove(facts({ isEngineTop: false }), { best: cp(150), after: cp(80) }).label).toBe('inaccuracy');
   });
 
   it("uses Critical's disqualifiers", () => {
