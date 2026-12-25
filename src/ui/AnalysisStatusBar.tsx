@@ -4,11 +4,13 @@ import type { useDeepAnalysis } from './useDeepAnalysis';
 interface Props {
   analysis: ReturnType<typeof useAnalysis>;
   deep?: ReturnType<typeof useDeepAnalysis>;
+  /** Off while the live engine is busy with a side line. */
+  canRedo: boolean;
 }
 
 /** Progress for pass 1 (every position) and pass 2 (deep check of key moves), with cancel / resume. */
-export function AnalysisStatusBar({ analysis, deep }: Props) {
-  const { status, done, total, depth, fromCache, error, start, cancel } = analysis;
+export function AnalysisStatusBar({ analysis, deep, canRedo }: Props) {
+  const { status, done, total, depth, fromCache, error, start, redo, cancel } = analysis;
 
   if (status === 'checking-cache') return <div className="analysis-status muted small">Checking saved analysis…</div>;
 
@@ -41,12 +43,24 @@ export function AnalysisStatusBar({ analysis, deep }: Props) {
   }
 
   const pass1 = `Analyzed at depth ${depth}${fromCache ? ' · saved' : ''}`;
-  if (!deep || deep.total === 0) return <div className="analysis-status muted small">{pass1}</div>;
+  const again = canRedo && (
+    <button className="secondary small-btn" onClick={() => void redo()}>
+      Re-analyze
+    </button>
+  );
+  if (!deep || deep.total === 0)
+    return (
+      <div className="analysis-status muted small">
+        <span className="status-text">{pass1}</span>
+        {again}
+      </div>
+    );
 
   if (deep.status === 'done') {
     return (
       <div className="analysis-status muted small">
-        {pass1} · costly moves double-checked
+        <span className="status-text">{pass1} · costly moves double-checked</span>
+        {again}
       </div>
     );
   }

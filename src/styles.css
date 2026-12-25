@@ -508,6 +508,16 @@ a {
   white-space: nowrap;
 }
 
+.status-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.analysis-status .small-btn {
+  flex: none;
+  white-space: nowrap;
+}
+
 .small-btn {
   min-height: 30px;
   padding: 4px 10px;

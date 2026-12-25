@@ -1,5 +1,5 @@
 import { dropOldSkips } from '../analysis/pass2';
-import { createStore, get, getMany, keys, set, type UseStore } from 'idb-keyval';
+import { createStore, del, get, getMany, keys, set, type UseStore } from 'idb-keyval';
 import type { PositionEval } from '../analysis/score';
 import type { GameMeta } from '../game/types';
 import type { CourseProgress } from '../openings/srs';
@@ -75,6 +75,14 @@ export async function loadDeep(gameId: string): Promise<Record<number, PositionE
 export async function saveDeep(gameId: string, results: Record<number, PositionEval>): Promise<void> {
   try {
     await set(deepKey(gameId), { version: CACHE_VERSION, gameId, results, savedAt: Date.now() } satisfies CachedDeep, db());
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function clearDeep(gameId: string): Promise<void> {
+  try {
+    await del(deepKey(gameId), db());
   } catch {
     /* ignore */
   }

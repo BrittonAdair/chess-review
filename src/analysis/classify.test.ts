@@ -242,8 +242,8 @@ describe('accuracy', () => {
     expect(moveAccuracy(cp(0), mate(2, 'b'), 'w')).toBe(0);
     expect(moveAccuracy(cp(0), cp(100), 'b')).toBeCloseTo(moveAccuracy(cp(0), cp(-100), 'w'), 10);
   });
-  it('one disaster costs more than the plain average', () => {
-    expect(gameAccuracy([100, 100, 100, 0])!).toBeLessThan(75);
+  it("is the plain average, which is what matched Chess.com's recent reviews", () => {
+    expect(gameAccuracy([100, 100, 100, 0])).toBe(75);
     expect(gameAccuracy([])).toBeUndefined();
   });
 });

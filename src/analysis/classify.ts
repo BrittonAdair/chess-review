@@ -215,11 +215,13 @@ export function isDisqualified(facts: MoveFacts, evals: MoveEvals): boolean {
 }
 
 /**
- * Accuracy, fitted to the scores Chess.com saved for 57 of my reviewed games (114 sides, 2026).
- * Average miss: 3.3 points (3.5 on games held out of the fit); the old formula ran 16 too high.
+ * Accuracy. Slope, k, and cap were fitted to the scores Chess.com saved for 57 of my reviewed games
+ * (114 sides, 2026). That fit also mixed in 25% harmonic mean, but on four games reviewed in Dec 2026
+ * it ran low for all 8 players (6.9 points on average). The plain mean misses those by 2.0, so it's
+ * used now. TODO: recheck the plain mean on the 57 older games, which it hasn't been scored on.
  * It uses a flatter win curve than the labels, with evals capped at 15 pawns.
  */
-const ACC = { slope: 0.002, k: 12, cap: 1500, harmonic: 0.25, floor: 5 };
+const ACC = { slope: 0.002, k: 12, cap: 1500 };
 
 function accuracyPoints(score: Score, side: Side): number {
   const raw = score.kind === 'mate' ? (score.winner === 'w' ? ACC.cap : -ACC.cap) : score.cp;
@@ -233,12 +235,10 @@ export function moveAccuracy(best: Score, after: Score, mover: Side): number {
   return Math.min(100, Math.max(0, 103.16 * Math.exp(-ACC.k * loss) - 3.17));
 }
 
-/** A side's game accuracy: mostly the mean, with some harmonic mean so single disasters count. */
+/** A side's game accuracy: the mean of its moves. */
 export function gameAccuracy(moves: number[]): number | undefined {
   if (!moves.length) return undefined;
-  const mean = moves.reduce((a, b) => a + b, 0) / moves.length;
-  const harm = moves.length / moves.reduce((a, b) => a + 1 / Math.max(b, ACC.floor), 0);
-  return (1 - ACC.harmonic) * mean + ACC.harmonic * harm;
+  return moves.reduce((a, b) => a + b, 0) / moves.length;
 }
 
 /** Letting a forced mate this short slip counts as a Miss even if you are still winning. */

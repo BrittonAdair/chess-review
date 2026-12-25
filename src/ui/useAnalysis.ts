@@ -3,7 +3,7 @@ import { PASS1_DEPTH, runPass1 } from '../analysis/pass1';
 import type { PositionEval } from '../analysis/score';
 import { getEngine, isAbortError } from '../engine/stockfish';
 import type { ParsedGame } from '../game/types';
-import { loadAnalysis, saveAnalysis } from '../storage/analysisCache';
+import { clearDeep, loadAnalysis, saveAnalysis } from '../storage/analysisCache';
 
 export type AnalysisStatus = 'checking-cache' | 'running' | 'done' | 'cancelled' | 'paused' | 'error';
 
@@ -69,6 +69,15 @@ export function useAnalysis(game: ParsedGame, paused = false) {
     }
   }, [game, depth]);
 
+  /** Throws out this game's results and analyzes it again. The saved copy stays until the new one is done. */
+  const redo = useCallback(async () => {
+    await clearDeep(game.meta.id);
+    const evals = new Array<PositionEval | undefined>(total).fill(undefined);
+    evalsRef.current = evals;
+    setState((s) => ({ ...s, evals, done: 0, depth, fromCache: false }));
+    await start();
+  }, [game, total, depth, start]);
+
   const cancel = useCallback(() => {
     controller.current?.abort();
   }, []);
@@ -108,5 +117,5 @@ export function useAnalysis(game: ParsedGame, paused = false) {
     }
   }, [paused, start]);
 
-  return { ...state, start, cancel };
+  return { ...state, start, redo, cancel };
 }

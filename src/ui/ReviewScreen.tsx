@@ -426,7 +426,7 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
         </section>
 
         <aside className="side-panel card">
-          <AnalysisStatusBar analysis={analysis} deep={deep} />
+          <AnalysisStatusBar analysis={analysis} deep={deep} canRedo={liveFen === null} />
           {review && plies.length > 0 && (
             <GameSummary
               meta={meta}
