@@ -229,7 +229,7 @@ function planNotes(ply: Ply, best: Move, after: Chess, evalBefore: PositionEval,
       [best.to, ply.to],
     );
   } else if (early && !developed && (best.piece === 'n' || best.piece === 'b') && HOME[best.piece][me].includes(best.from)) {
-    add('develop', `${best.san} brings out a new piece. You had ${undeveloped(pre, me).length} knights and bishops still at home.`);
+    add('develop', `${best.san} brings out a new piece. ${home.length === 1 ? 'You had one knight or bishop' : `You had ${home.length} knights and bishops`} still at home.`);
   } else if (best.piece === 'r' && !pieces(pre, me).some((p) => p.type === 'p' && fileOf(p.square) === fileOf(best.to)) && fileOf(best.from) !== fileOf(best.to)) {
     const open = !pieces(pre).some((p) => p.type === 'p' && fileOf(p.square) === fileOf(best.to));
     add('rook-file', `${best.san} puts the rook on the ${open ? 'open' : 'half-open'} ${best.to[0]}-file.`);
