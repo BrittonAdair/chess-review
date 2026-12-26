@@ -5,7 +5,7 @@ import { buildLine, type Line } from '../analysis/line';
 import { formatScore } from '../analysis/score';
 import { checkPly, coachGame, COACHED, whatHappened, yourChance } from '../analysis/coach/coach';
 import { clockNote } from '../analysis/coach/clock';
-import { moveFactsShown } from '../analysis/coach/facts';
+import { moveFactsShown, sacrificeFact } from '../analysis/coach/facts';
 import { gameStory } from '../analysis/coach/summary';
 import { habitNote } from '../analysis/coach/habits';
 import { pawnPurposes } from '../analysis/coach/pawns';
@@ -240,9 +240,10 @@ export function ReviewScreen({ game, onBack, onOpenSettings, initialIndex = 0 }:
   /** What a move that wasn't costly does: plain facts first, then what a pawn move is for. */
   const pawnIdeas = useMemo(() => {
     if (!lastMove || !moveReview || COACHED.includes(moveReview.label)) return [];
-    const facts = moveFactsShown(lastMove, plies[index - 2]);
+    const gift = moveReview.label === 'brilliant' ? sacrificeFact(lastMove, (deep.results[index] ?? analysis.evals[index])?.lines[0]?.pv) : null;
+    const facts = [...(gift ? [gift] : []), ...moveFactsShown(lastMove, plies[index - 2])];
     return [...facts, ...(facts.length ? [] : pawnPurposes(lastMove.fenBefore, lastMove.uci))].slice(0, 2);
-  }, [lastMove, moveReview, plies, index]);
+  }, [lastMove, moveReview, plies, index, deep.results, analysis.evals]);
   const story = useMemo(() => (review && analysis.status === 'done' ? gameStory(game, review, mySide) : []), [game, review, analysis.status, mySide]);
 
   // Clocks at the game position shown (frozen while exploring or playing a line).

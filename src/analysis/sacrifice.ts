@@ -75,58 +75,51 @@ export function isTrapped(chess: Chess, piece: BoardPiece): boolean {
   });
 }
 
+/** What the side to move gains by taking on `sq`, cheapest piece first, stopping when it stops paying. */
+function exchange(chess: Chess, sq: string): number {
+  const m = chess
+    .moves({ verbose: true })
+    .filter((x) => x.to === sq && x.captured)
+    .sort((a, b) => VALUE[a.piece]! - VALUE[b.piece]!)[0];
+  if (!m) return 0;
+  chess.move(m);
+  const v = VALUE[m.captured!]! - Math.max(0, exchange(chess, sq));
+  chess.undo();
+  return v;
+}
+
+/** The most the side to move can win with one capture, trades on that square included. */
+const bestCapture = (chess: Chess): number =>
+  Math.max(0, ...[...new Set(chess.moves({ verbose: true }).filter((m) => m.captured).map((m) => m.to))].map((sq) => exchange(chess, sq)));
+
+/** Less than this isn't a piece given up: a knight or bishop for a pawn, or a rook for a knight or bishop. */
+const MIN_OFFER = 2;
+
 /**
- * True if, after the opponent takes on `capture`, the mover gets an equal or bigger threat back:
- * a newly unsafe opponent piece worth at least the piece that was taken, or (for anything smaller
- * than a queen) a checkmate. A queen given up for mate is the classic real sacrifice, so it counts.
+ * The piece `move` (already played to reach `post` from `pre`) gives up, or null. The opponent can
+ * take it (it can be another piece left hanging), and what `move` captured plus what can be taken
+ * straight back still leaves the mover down at least two pawns' worth. Follow-ups that aren't
+ * captures don't count: those are the point of a sacrifice.
+ * Checked against my Dec 9 game, where Chess.com called 12...O-O-O and 13...Kb8 brilliant for
+ * leaving a bishop to be taken.
  */
-function captureWalksIntoThreat(chess: Chess, capture: Move, takenValue: number): boolean {
-  const before = new Set(unsafePieces(chess, capture.color).map((p) => p.square));
-  const after = new Chess(chess.fen());
-  after.move(capture);
-  if (takenValue < VALUE.q!) {
-    const mates = after.moves({ verbose: true }).some((m) => {
-      const b = new Chess(after.fen());
-      b.move(m);
-      return b.isCheckmate();
-    });
-    if (mates) return true;
+export function offeredPiece(pre: Chess, post: Chess, move: Move): { square: Square; type: string } | null {
+  const got = move.captured ? VALUE[move.captured]! : 0;
+  const before = withTurn(pre, move.color) ?? pre;
+  let top: { square: Square; type: string; cost: number } | null = null;
+  for (const c of post.moves({ verbose: true })) {
+    if (!c.captured || c.captured === 'p') continue;
+    const after = new Chess(post.fen());
+    after.move(c);
+    const cost = VALUE[c.captured]! - bestCapture(after) - got;
+    if (cost < MIN_OFFER || (top && top.cost >= cost)) continue;
+    // Giving up a piece that was lost anyway is not brilliant.
+    const from = c.to === move.to ? move.from : c.to;
+    const was = before.get(from);
+    if (was && was.type !== 'p' && isTrapped(before, { square: from, type: was.type, color: was.color })) continue;
+    top = { square: c.to, type: c.captured, cost };
   }
-  return unsafePieces(after, capture.color).some((p) => VALUE[p.type]! >= takenValue && !before.has(p.square));
+  return top && { square: top.square, type: top.type };
 }
 
-/**
- * Whether `move` (already played to reach `post` from `pre`) is a genuine sacrifice:
- * it leaves at least one piece capturable at a loss, it wasn't just moving a piece to safety,
- * taking the piece doesn't walk into an equal or bigger counter-threat, and the piece wasn't
- * already trapped.
- */
-export function isSacrifice(pre: Chess, post: Chess, move: Move): boolean {
-  const mover = move.color;
-  const capturedValue = move.captured ? VALUE[move.captured]! : 0;
-  const unsafeAfter = unsafePieces(post, mover, capturedValue);
-  if (unsafeAfter.length === 0) return false;
-
-  // Just rescuing a piece (fewer pieces hanging than before) is not a sacrifice.
-  const preMoverView = withTurn(pre, mover) ?? pre;
-  const unsafeBefore = unsafePieces(preMoverView, mover);
-  if (!post.inCheck() && unsafeAfter.length < unsafeBefore.length) return false;
-
-  // If every way of taking every hanging piece runs into a bigger threat, nothing was really offered.
-  const opponent = other(mover);
-  const captures = post.moves({ verbose: true });
-  const allProtected = unsafeAfter.every((p) =>
-    captures
-      .filter((c) => c.color === opponent && c.to === p.square)
-      .every((c) => captureWalksIntoThreat(post, c, VALUE[p.type]!)),
-  );
-  if (allProtected) return false;
-
-  // Giving up a piece that was lost anyway is not brilliant.
-  const trappedBefore = unsafeBefore.filter((p) => isTrapped(preMoverView, p));
-  if (trappedBefore.some((p) => p.square === move.from)) return false;
-  const trappedAfter = unsafeAfter.filter((p) => isTrapped(post, p));
-  if (trappedAfter.length === unsafeAfter.length) return false;
-
-  return true;
-}
+export const isSacrifice = (pre: Chess, post: Chess, move: Move): boolean => offeredPiece(pre, post, move) !== null;

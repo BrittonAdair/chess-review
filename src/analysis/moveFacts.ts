@@ -24,7 +24,15 @@ export function moveFacts(ply: Ply, before: PositionEval, book: OpeningBook): Mo
   };
 }
 
+/** A move's sacrifice check depends only on the move, and the review reruns after every new eval. */
+const known = new WeakMap<Ply, boolean>();
+
 function sacrificeOf(pre: Chess, post: Chess, ply: Ply): boolean {
-  const move = new Chess(ply.fenBefore).move({ from: ply.from, to: ply.to, promotion: ply.promotion });
-  return isSacrifice(pre, post, move);
+  let is = known.get(ply);
+  if (is === undefined) {
+    const move = new Chess(ply.fenBefore).move({ from: ply.from, to: ply.to, promotion: ply.promotion });
+    is = isSacrifice(pre, post, move);
+    known.set(ply, is);
+  }
+  return is;
 }

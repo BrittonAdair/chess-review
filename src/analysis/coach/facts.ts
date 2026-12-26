@@ -2,6 +2,7 @@ import { Chess, type Color, type Square } from 'chess.js';
 import type { Ply } from '../../game/types';
 import { fileOf, label, NAME, other, pieces, VALUE, withTurn, xrays, type Piece } from './board';
 import { gamePhase } from '../phase';
+import { offeredPiece } from '../sacrifice';
 import { pawnOnlyRecapture } from './recapture';
 import { trade } from './tactics';
 
@@ -29,6 +30,26 @@ const pinned = (ch: Chess, c: Color): Piece[] => xrays(ch, other(c)).filter((r) 
 function mateIn1(ch: Chess, by: Color): { san: string; lan: string } | null {
   const b = withTurn(ch, by);
   return b?.moves({ verbose: true }).find((m) => m.san.endsWith('#')) ?? null;
+}
+
+/**
+ * Why a brilliant move works: the piece it gives up, and your answer if they take it. The answer is
+ * only named when the engine's own line goes that way. `pv` is the engine's line after the move.
+ */
+export function sacrificeFact(ply: Ply, pv: string[] | undefined): Fact | null {
+  const p = offeredPiece(new Chess(ply.fenBefore), new Chess(ply.fenAfter), asMove(new Chess(ply.fenBefore), ply));
+  if (!p) return null;
+  const what = `lets them take your ${NAME[p.type as 'n']} on ${p.square}`;
+  const c = new Chess(ply.fenAfter);
+  const play = (u?: string) => (u ? c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san : null);
+  try {
+    if (pv?.[0]?.slice(2, 4) !== p.square) return { id: 'sacrifice', text: `${what}, but the engine says they do better leaving it alone` };
+    const take = play(pv[0]);
+    const answer = play(pv[1]);
+    return { id: 'sacrifice', text: answer ? `${what}, because after ${take} you have ${answer}` : what };
+  } catch {
+    return { id: 'sacrifice', text: what };
+  }
 }
 
 export function moveFactsShown(ply: Ply, prev: Ply | undefined, max = 2): Fact[] {

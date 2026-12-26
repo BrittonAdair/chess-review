@@ -1,6 +1,8 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
+import type { Ply } from '../game/types';
 import { classifyMove, type MoveFacts } from './classify';
+import { sacrificeFact } from './coach/facts';
 import { isSacrifice, isTrapped, isUnsafe, unsafePieces } from './sacrifice';
 
 function play(fen: string, san: string) {
@@ -86,4 +88,30 @@ describe('Brilliant in the classifier', () => {
       classifyMove(facts(), { best: { kind: 'mate', moves: 2, winner: 'w' }, after: { kind: 'mate', moves: 1, winner: 'w' } }).label,
     ).toBe('best'); // already had a forced mate
   });
+});
+
+describe("Chess.com's two brilliants in my Dec 9 game", () => {
+  const O = 'r3k2r/pppqbppp/2b2n2/6B1/8/2NP4/PPP1QPPP/R3R1K1 b kq - 3 12';
+  const K = '2kr3r/pppqbppp/2b2n2/6B1/8/2NPQ3/PPP2PPP/R3R1K1 b - - 5 13';
+  it('12...O-O-O and 13...Kb8 leave the bishop on e7 to be taken', () => {
+    expect(play(O, 'O-O-O')).toBe(true);
+    expect(play(K, 'Kb8')).toBe(true);
+  });
+  it('a nearly best sacrifice counts; one while completely winning does not', () => {
+    const f: MoveFacts = { mover: 'b', legalMoves: 30, isTheory: false, deliversMate: false, isEngineTop: false, inCheckBefore: false, isQueenPromotion: false, capturedUndefended: false, isSacrifice: true };
+    const cp = (v: number) => ({ kind: 'cp', cp: v }) as const;
+    expect(classifyMove(f, { best: cp(-560), second: cp(-560), after: cp(-540) }).label).toBe('brilliant');
+    expect(classifyMove(f, { best: cp(-900), second: cp(-880), after: cp(-890) }).label).not.toBe('brilliant');
+  });
+  it('says which piece and why it works', () => {
+    const post = new Chess(O);
+    const m = post.move('O-O-O');
+    const ply = { ply: 24, moveNumber: 12, color: 'b', san: m.san, from: m.from, to: m.to, uci: m.lan, fenBefore: O, fenAfter: post.fen() } as Ply;
+    expect(sacrificeFact(ply, ['e2e7', 'd7g4'])?.text).toBe('lets them take your bishop on e7, because after Qxe7 you have Qg4');
+  });
+});
+
+it('winning the piece straight back is a trade, not a sacrifice', () => {
+  expect(play('r1bqkbnr/ppp2ppp/2np4/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4', 'Bxf7+')).toBe(true);
+  expect(play('r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4', 'Bxc6')).toBe(false);
 });

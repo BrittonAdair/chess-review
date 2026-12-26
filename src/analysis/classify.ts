@@ -113,7 +113,7 @@ function isLosing(score: Score, side: Side): boolean {
 /**
  * Classifies one move. Decision order (first match wins):
  * Forced, Theory, delivers mate (Best), engine top move (Best), else mate rules / point-loss table.
- * A top move may then be upgraded to Critical; a Best or Critical sacrifice to Brilliant.
+ * A top move may then be upgraded to Critical; a sacrifice that's the best move, or nearly, to Brilliant.
  */
 export function classifyMove(facts: MoveFacts, evals: MoveEvals): ClassifiedMove {
   const { mover } = facts;
@@ -130,11 +130,21 @@ export function classifyMove(facts: MoveFacts, evals: MoveEvals): ClassifiedMove
       ? 'critical'
       : 'best'
     : gradeWithMateRules(mover, evals, pointLoss);
-  // Brilliant: a Best (or Critical) move that is a genuine sacrifice, with Critical's disqualifiers.
-  if ((label === 'best' || label === 'critical') && facts.isSacrifice && !isDisqualified(facts, evals)) {
+  if ((label === 'best' || label === 'critical' || label === 'excellent') && facts.isSacrifice && sacrificeCounts(facts, evals)) {
     return result('brilliant');
   }
   return result(label);
+}
+
+/**
+ * Chess.com's two conditions on a sacrifice: it doesn't leave you in a bad position, and you weren't
+ * completely winning without it. A queen given up for a forced mate counts if nothing else won as clearly.
+ */
+function sacrificeCounts(facts: MoveFacts, evals: MoveEvals): boolean {
+  const { mover } = facts;
+  if (facts.inCheckBefore || facts.isQueenPromotion || isLosing(evals.after, mover)) return false;
+  const without = facts.isEngineTop && evals.second ? evals.second : evals.best;
+  return mateFor(without, mover)?.winning !== true && (cpFor(without, mover) ?? -Infinity) < CRITICAL_ALREADY_WINNING_CP;
 }
 
 function gradeWithMateRules(mover: Side, evals: MoveEvals, pointLoss: number): Classification {
