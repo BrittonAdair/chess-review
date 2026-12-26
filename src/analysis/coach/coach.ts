@@ -4,7 +4,7 @@ import type { Classification } from '../classify';
 import { gamePhase } from '../phase';
 import type { GameReview, MoveReview } from '../review';
 import { expectedPoints, type PositionEval } from '../score';
-import { balance, fileOf, label, mobility, NAME, other, pieces, relRank, VALUE, targetsOf } from './board';
+import { xrays, balance, fileOf, label, mobility, NAME, other, pieces, relRank, VALUE, targetsOf } from './board';
 import { pawnPurposes, type PawnId } from './pawns';
 import { TEST } from '../pass2';
 import { endgameIdea, type EndgameId } from './endgame';
@@ -39,6 +39,7 @@ export type NoteId =
   | 'shut-in'
   | 'stalemate'
   | 'bad-recapture'
+  | 'pile-pin'
   | 'unclear';
 
 export type Group = 'missed' | 'allowed' | 'pawn' | 'plan';
@@ -211,6 +212,16 @@ function planNotes(ply: Ply, best: Move, after: Chess, evalBefore: PositionEval,
     faults();
     if (!out.length)
       add('unclear', switched ? `The engine prefers ${best.san}, but it changed its mind as it looked deeper, so I won't guess at one reason.` : `Several moves were better, such as ${best.san}. I can't point to one clear reason.`);
+    return out;
+  }
+
+  // Piling up on a piece that's already stuck in front of its king.
+  const stuck = xrays(pre, me).find((r) => {
+    const hits = (ch: Chess, to: string) => ch.attackers(r.front.square, me).includes(to as Square);
+    return r.back.type === 'k' && r.front.type !== 'p' && !best.captured && !hits(pre, best.from) && hits(after, best.to) && !hits(played, ply.to);
+  });
+  if (stuck) {
+    add('pile-pin', `${best.san} adds another attacker to their ${label(stuck.front)}, which is already pinned to the king.`, [best.to, stuck.front.square], 'missed');
     return out;
   }
 

@@ -58,6 +58,7 @@ export const THEMES: Record<NoteId, { name: string; tip: string }> = {
   outpost: { name: 'Missed a strong knight square', tip: 'Look for squares your pawn holds and their pawns can never attack.' },
   'gave-outpost': { name: 'Gave up a key square', tip: 'Pawns never move back, so check which squares each push gives away.' },
   'shut-in': { name: 'Shut in your bishop', tip: 'Before a pawn move, check which of your bishops it blocks.' },
+  'pile-pin': { name: 'Missed pressure on a pin', tip: 'A pinned piece can hardly move, so add attackers until it falls.' },
   'bad-recapture': { name: 'Allowed doubled pawns', tip: 'Before you block or move a defender, check what can still take back. A pinned piece only looks like a guard.' },
   stalemate: { name: 'Stalemate', tip: 'When you are winning big, make sure they still have a legal move.' },
   unclear: { name: 'No clear pattern', tip: 'Play through the better line to see the idea.' },

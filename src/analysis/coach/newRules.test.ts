@@ -197,3 +197,11 @@ describe('my game against chuntarostyle808', () => {
     expect(n?.text).toBe('You take the pawn on g6, but the bishop that took it is lost.');
   });
 });
+
+it('9. d3 (Dec 9): the better move piles up on a bishop pinned to the king', () => {
+  const fen = 'r2qk2r/ppp1bppp/2b2n2/3p4/8/2N2N2/PPPP1PPP/R1BQR1K1 w kq - 2 9';
+  const { post, m } = step(fen, 'd3');
+  const p = { ply: 17, moveNumber: 9, color: 'w', san: 'd3', from: m.from, to: m.to, uci: m.lan, fenBefore: fen, fenAfter: post.fen() } as Ply;
+  const [n] = coachMove(p, { fen, depth: 20, lines: [{ score: cp(92), pv: ['d1e2'] }] }, { fen: post.fen(), depth: 20, lines: [{ score: cp(-10), pv: ['d5d4'] }] });
+  expect(n?.text).toBe('Qe2 adds another attacker to their bishop on e7, which is already pinned to the king.');
+});

@@ -210,7 +210,7 @@ describe('Critical', () => {
   });
 
   it.each([
-    ['mover was in check', { inCheckBefore: true }],
+    ['just takes back in an even trade', { isEvenRecapture: true }],
     ['queen promotion', { isQueenPromotion: true }],
     ['captured an undefended piece', { capturedUndefended: true }],
   ] as const)('disqualified: %s', (_name, extra) => {
@@ -218,7 +218,11 @@ describe('Critical', () => {
   });
 
   it('disqualified: mover is losing', () => {
-    expect(label({ isEngineTop: true }, { best: cp(-50), second: cp(-300), after: cp(-50) })).toBe('best');
+    expect(label({ isEngineTop: true }, { best: cp(-150), second: cp(-500), after: cp(-150) })).toBe('best');
+  });
+
+  it("the only good answer to a check counts, even a little behind (Chess.com on my 8...Be7)", () => {
+    expect(label({ mover: 'b', isEngineTop: true, inCheckBefore: true }, { best: cp(92), second: cp(352), after: cp(92) })).toBe('critical');
   });
 
   it('disqualified: mover already has a forced mate', () => {

@@ -5,8 +5,10 @@ import type { OpeningBook } from './openings';
 import { isSacrifice } from './sacrifice';
 import type { PositionEval } from './score';
 
+const worth = (p: string) => (p === 'b' ? 'n' : p);
+
 /** Derives the board facts the classifier needs for one move. */
-export function moveFacts(ply: Ply, before: PositionEval, book: OpeningBook): MoveFacts {
+export function moveFacts(ply: Ply, before: PositionEval, book: OpeningBook, prev?: Ply): MoveFacts {
   const pre = new Chess(ply.fenBefore);
   const post = new Chess(ply.fenAfter);
   const opponent = ply.color === 'w' ? 'b' : 'w';
@@ -20,6 +22,7 @@ export function moveFacts(ply: Ply, before: PositionEval, book: OpeningBook): Mo
     isQueenPromotion: ply.promotion === 'q',
     // If the opponent cannot recapture on the destination square, the captured piece was undefended.
     capturedUndefended: ply.captured !== undefined && !post.isAttacked(ply.to as Square, opponent),
+    isEvenRecapture: ply.captured !== undefined && prev?.to === ply.to && prev.captured !== undefined && worth(prev.captured) === worth(ply.captured),
     isSacrifice: sacrificeOf(pre, post, ply),
   };
 }

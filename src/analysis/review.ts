@@ -65,7 +65,7 @@ export function reviewGame(game: ParsedGame, evals: (PositionEval | undefined)[]
       moves.push(undefined);
       continue;
     }
-    const facts = moveFacts(ply, before, book);
+    const facts = moveFacts(ply, before, book, game.plies[ply.ply - 2]);
     const around = { best: best.score, second: before.lines[1]?.score, after: afterScore };
     const classified = classifyMove(facts, around);
     if (!facts.isEngineTop && isMiss(classified, around, ply.color, moves[moves.length - 1]?.label)) classified.label = 'miss';

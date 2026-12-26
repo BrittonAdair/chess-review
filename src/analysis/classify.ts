@@ -15,6 +15,8 @@ export type Classification =
 
 /** Board facts about a move, computed from the position (see moveFacts.ts). */
 export interface MoveFacts {
+  /** Takes back in an even trade: the only good move, but an obvious one. */
+  isEvenRecapture?: boolean;
   mover: Side;
   legalMoves: number;
   isTheory: boolean;
@@ -77,6 +79,9 @@ export const LOSS_THRESHOLDS: [number, Classification][] = [
 
 /** Below this chance of winning, getting mated is no longer a fresh blunder. */
 const ALREADY_LOST = 0.2;
+
+/** About 1.2 pawns down. */
+const SLIGHTLY_BEHIND = 0.4;
 
 export const CRITICAL_MIN_GAP = 0.1;
 const CRITICAL_ALREADY_WINNING_CP = 700;
@@ -201,12 +206,15 @@ export function isCritical(facts: MoveFacts, evals: MoveEvals): boolean {
   const gap = ratingPoints(evals.best, mover) - ratingPoints(evals.second, mover);
   if (gap < CRITICAL_MIN_GAP) return false;
 
-  return !isDisqualified(facts, evals);
+  // Chess.com gives a Great for the only good answer to a check, or when a little behind
+  // (my Dec 9 game, 8...Be7), so neither rules it out.
+  const behind = expectedPoints(evals.best, mover) < SLIGHTLY_BEHIND;
+  return !behind && !facts.isEvenRecapture && !isDisqualified({ ...facts, inCheckBefore: false }, evals);
 }
 
 /**
- * The spec's exclusions shared by Critical and Brilliant: already winning by 700+ even with the
- * second-best move, losing, in check, queen promotion, capturing a free piece, or already mating.
+ * What rules out a Great: already winning by 700+ even with the second-best move, in check (unless
+ * the caller waives it), queen promotion, capturing a free piece, or already mating.
  */
 export function isDisqualified(facts: MoveFacts, evals: MoveEvals): boolean {
   const { mover } = facts;
@@ -216,7 +224,6 @@ export function isDisqualified(facts: MoveFacts, evals: MoveEvals): boolean {
   const hasForcedMate = mateFor(evals.best, mover)?.winning === true;
   return (
     alreadyWinning ||
-    isLosing(evals.best, mover) ||
     facts.inCheckBefore ||
     facts.isQueenPromotion ||
     facts.capturedUndefended ||
